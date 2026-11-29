@@ -400,7 +400,7 @@ struct AddRecordView: View {
 
         if newPhoto != nil, let record = viewModel.recordToEdit {
             // 写真を差し替えるので、一覧に古いサムネイルが残らないようにする
-            RecordCell.removeCachedImage(for: record)
+            RecordThumbnail.removeCachedImage(for: record)
         }
 
         guard case .saved(let shouldRequestReview) = viewModel.save(photoData: photoData) else {

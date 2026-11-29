@@ -7,54 +7,8 @@
 
 import UIKit
 
-extension UIView {
-    /// カードシャドウを適用
-    func applyCardShadow(radius: CGFloat = 10, opacity: Float = 0.12, offsetY: CGFloat = 4) {
-        layer.shadowColor = UIColor(red: 44/255, green: 62/255, blue: 80/255, alpha: 1).cgColor
-        layer.shadowOpacity = opacity
-        layer.shadowRadius = radius
-        layer.shadowOffset = CGSize(width: 0, height: offsetY)
-        layer.masksToBounds = false
-    }
-
-    /// グラデーションレイヤーを追加（既存のグラデーションは除去してから追加）
-    @discardableResult
-    func applyGradient(colors: [UIColor], startPoint: CGPoint = CGPoint(x: 0, y: 0), endPoint: CGPoint = CGPoint(x: 1, y: 1), cornerRadius: CGFloat = 0) -> CAGradientLayer {
-        // 既存のグラデーションレイヤーを除去（蓄積防止）
-        layer.sublayers?.removeAll(where: { $0 is CAGradientLayer })
-
-        let gradient = CAGradientLayer()
-        gradient.colors = colors.map { $0.cgColor }
-        gradient.startPoint = startPoint
-        gradient.endPoint = endPoint
-        gradient.frame = bounds
-        gradient.cornerRadius = cornerRadius
-        layer.insertSublayer(gradient, at: 0)
-        return gradient
-    }
-
-    /// バウンスアニメーション
-    func bounceAnimation(scale: CGFloat = 1.15, duration: TimeInterval = 0.15) {
-        UIView.animate(withDuration: duration, delay: 0, usingSpringWithDamping: 0.4, initialSpringVelocity: 0.8, options: .curveEaseOut) {
-            self.transform = CGAffineTransform(scaleX: scale, y: scale)
-        } completion: { _ in
-            UIView.animate(withDuration: duration, delay: 0, usingSpringWithDamping: 0.4, initialSpringVelocity: 0.8) {
-                self.transform = .identity
-            }
-        }
-    }
-
-    /// スタガードフェードイン
-    func fadeInWithSlide(delay: TimeInterval = 0) {
-        alpha = 0
-        transform = CGAffineTransform(translationX: 0, y: 30)
-        UIView.animate(withDuration: 0.4, delay: delay, usingSpringWithDamping: 0.8, initialSpringVelocity: 0, options: .curveEaseOut) {
-            self.alpha = 1
-            self.transform = .identity
-        }
-    }
-}
-
+// 種類の色（UIKit の定義）。画面では、SwiftUI の定義（Color+App.swift）を使う。
+// Color+AppTests で、SwiftUI の定義と同じ値かを確かめるために残し、#27 で UIKit の画面がなくなったときに消す
 extension UIColor {
     /// RamenTypeに対応したカラー
     static func colorForRamenType(_ type: RamenType) -> UIColor {

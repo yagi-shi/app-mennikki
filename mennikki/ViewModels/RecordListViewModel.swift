@@ -11,7 +11,8 @@ import os
 private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "com.mennikki", category: "RecordList")
 
 /// 記録一覧とお気に入り一覧の ViewModel。
-/// 記録の取り出し、絞り込み、フィルターの選択肢、空のときの表示の種類を受け持つ。画面の部品は扱わない
+/// 記録の取り出し、絞り込み（店名の検索で打ち終わるのを待つことを含む）、フィルターの選択肢、空のときの表示の種類を受け持つ。
+/// 画面の部品は扱わない
 @Observable
 final class RecordListViewModel {
 
@@ -50,13 +51,19 @@ final class RecordListViewModel {
     @ObservationIgnored private var fetchedResultsController: NSFetchedResultsController<Record>?
     /// NSFetchedResultsController の変更の知らせを受け取る。受け取る側は NSObject である必要があるため、別に持つ
     @ObservationIgnored private let changeReceiver = FetchedResultsChangeReceiver()
+    /// 店名の検索で、打ち終わるのを待つ時間
+    @ObservationIgnored private let searchDelay: Duration
+    /// 打ち終わるのを待ってから絞り込む処理。待っている間に文字が変わったら、取り消して待ち直す
+    @ObservationIgnored private var pendingSearchTask: Task<Void, Never>?
 
     /// - Parameters:
     ///   - scope: 一覧に出す記録の範囲
     ///   - dataManager: 記録の読み書きに使う。テストでインメモリのものを渡せるように、外から受け取る
-    init(scope: Scope, dataManager: CoreDataManager = .shared) {
+    ///   - searchDelay: 店名の検索で、打ち終わるのを待つ時間。テストで短くできるように、外から受け取る
+    init(scope: Scope, dataManager: CoreDataManager = .shared, searchDelay: Duration = .milliseconds(300)) {
         self.scope = scope
         self.dataManager = dataManager
+        self.searchDelay = searchDelay
     }
 
     // MARK: - 取り出し
@@ -135,9 +142,31 @@ final class RecordListViewModel {
 
     // MARK: - 絞り込み
 
+    /// 店名の検索の文字で、すぐに絞り込む
     func setSearchText(_ searchText: String) {
         filter.searchText = searchText
         reload()
+    }
+
+    /// 店名の検索の文字で、打ち終わるまで待ってから絞り込む（1 文字ごとに取り出し直さないため）。
+    /// 待っている間に文字が変わったら、待ち直す
+    func setSearchTextAfterTyping(_ searchText: String) {
+        pendingSearchTask?.cancel()
+        // 今の条件と同じ文字に戻ったときは、絞り込み直さない（検索を終了して検索欄を空にしたときなど）
+        guard searchText != filter.searchText else { return }
+
+        let searchDelay = searchDelay
+        pendingSearchTask = Task { [weak self] in
+            try? await Task.sleep(for: searchDelay)
+            guard !Task.isCancelled else { return }
+            self?.setSearchText(searchText)
+        }
+    }
+
+    /// 検索を終了する。打ち終わるのを待たずに、すぐに店名の条件を外す
+    func endSearch() {
+        pendingSearchTask?.cancel()
+        setSearchText("")
     }
 
     /// 種類を選ぶ。選んでいる種類なら外す
