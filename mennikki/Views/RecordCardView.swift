@@ -70,12 +70,20 @@ struct RecordCardView: View {
             .clipped()
     }
 
+    /// 写真。下側を少し暗くするグラデーションを重ねる
     private func photo(_ image: UIImage) -> some View {
         Color.black
             .overlay {
                 Image(uiImage: image)
                     .resizable()
                     .scaledToFill()
+            }
+            .overlay {
+                LinearGradient(
+                    colors: [.clear, Color.black.opacity(Layout.photoShadeOpacity)],
+                    startPoint: UnitPoint(x: 0.5, y: Layout.photoShadeStartY),
+                    endPoint: .bottom
+                )
             }
     }
 
@@ -182,6 +190,9 @@ struct RecordCardView: View {
 
         /// 写真の欄の高さの、カードの幅に対する比率
         static let photoAreaHeightRatio: CGFloat = 0.6
+        /// 写真の下側を暗くするグラデーション。写真の上から 40% の位置から、下端に向けて暗くする
+        static let photoShadeStartY: CGFloat = 0.4
+        static let photoShadeOpacity: CGFloat = 0.18
         static let placeholderIconOpacity: CGFloat = 0.6
 
         // SF Symbols のアイコンの大きさ。今の UIKit の画面と同じく、「テキストサイズ」の設定では変えない
