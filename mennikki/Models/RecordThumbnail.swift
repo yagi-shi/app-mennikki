@@ -27,6 +27,9 @@ enum RecordThumbnail {
             return cachedImage
         }
         guard let image = await makeImage(from: photoData, displayScale: displayScale) else { return nil }
+        // 作っている間に取り消されたとき（写真が差し替えられたときや、カードが画面から消えたとき）は、キャッシュに入れない。
+        // 差し替える前の写真の縮小版が、差し替えたあとのキャッシュに残らないようにするため
+        guard !Task.isCancelled else { return nil }
         cache.setObject(image, forKey: cacheKey(for: recordID))
         return image
     }

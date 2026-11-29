@@ -21,7 +21,7 @@ struct FavoriteListView: View {
     var body: some View {
         ZStack {
             if !viewModel.records.isEmpty {
-                RecordGridView(records: viewModel.records, revealTrigger: revealTrigger, onSelect: onSelectRecord)
+                RecordGridView(viewModel: viewModel, revealTrigger: revealTrigger, onSelect: onSelectRecord)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

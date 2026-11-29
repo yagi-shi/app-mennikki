@@ -45,7 +45,7 @@ struct RecordListView: View {
             ZStack {
                 if !viewModel.records.isEmpty {
                     RecordGridView(
-                        records: viewModel.records,
+                        viewModel: viewModel,
                         bottomPadding: Layout.gridBottomPadding,
                         onSelect: onSelectRecord
                     )

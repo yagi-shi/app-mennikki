@@ -11,7 +11,9 @@ import CoreData
 /// カードが出るときは、少しずつずらして、下から浮かび上がらせる
 struct RecordGridView: View {
 
-    let records: [Record]
+    /// 記録を読む ViewModel。記録の中身だけが変わったとき（お気に入りの切り替えや編集）も描き直されるように、
+    /// 記録の配列ではなく ViewModel を受け取り、この View の中で記録を読む
+    let viewModel: RecordListViewModel
     /// いちばん下のカードの下に空ける余白
     var bottomPadding: CGFloat = Layout.gridPadding
     /// 変わるたびに、カードを出し直す（浮かび上がらせ直す）。
@@ -28,7 +30,7 @@ struct RecordGridView: View {
     var body: some View {
         ScrollView {
             LazyVGrid(columns: Layout.columns, spacing: Layout.cardSpacing) {
-                ForEach(Array(records.enumerated()), id: \.element.objectID) { index, record in
+                ForEach(Array(viewModel.records.enumerated()), id: \.element.objectID) { index, record in
                     card(for: record, at: index)
                 }
             }
@@ -37,7 +39,7 @@ struct RecordGridView: View {
             .padding(.top, Layout.gridPadding)
             .padding(.bottom, bottomPadding)
         }
-        .onChange(of: records) {
+        .onChange(of: viewModel.records) {
             revealAgain()
         }
         .onChange(of: revealTrigger) {
