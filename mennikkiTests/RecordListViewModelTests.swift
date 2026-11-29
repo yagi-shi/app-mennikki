@@ -126,12 +126,12 @@ struct RecordListViewModelTests {
         let manager = CoreDataManager(inMemory: true)
         try makeRecord(in: manager, storeName: "Ramen Taro")
         try makeRecord(in: manager, storeName: "中華そば 山田")
-        let viewModel = RecordListViewModel(scope: .allRecords, dataManager: manager, searchDelay: .milliseconds(400))
+        let viewModel = RecordListViewModel(scope: .allRecords, dataManager: manager, searchDelay: .seconds(1))
         viewModel.load()
 
         viewModel.setSearchTextAfterTyping("中華")
-        // 最初の文字の待ち時間の途中で、文字を変える
-        try await Task.sleep(for: .milliseconds(200))
+        // 最初の文字の待ち時間の途中で、文字を変える。テストを動かす機械が遅くても、待ち時間の内に変えられるように、早めに変える
+        try await Task.sleep(for: .milliseconds(100))
         viewModel.setSearchTextAfterTyping("ramen")
         // 最初の文字で絞り込んでいれば、最後の文字の待ち時間がたつより前に、その文字が入る
         await waitUntil { !viewModel.filter.searchText.isEmpty }
