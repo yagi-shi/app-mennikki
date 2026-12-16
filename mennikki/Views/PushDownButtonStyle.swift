@@ -26,15 +26,13 @@ struct PushDownButtonStyle: PrimitiveButtonStyle {
         /// 沈む動きが終わる時刻
         @State private var sinkEndTime: ContinuousClock.Instant = .now
         @State private var riseTask: Task<Void, Never>?
+        /// 沈み切るのを待ってから、ボタンの処理を動かそうとしているか。待っている間に押されても、処理を 2 回動かさない
+        @State private var isWaitingToTrigger = false
 
         var body: some View {
             // 押したかどうかの判定と、スクロールしたときの取り消しは、標準のボタンに任せる
             Button(role: configuration.role) {
-                if !isSunk {
-                    sink()
-                    riseAfterSinking()
-                }
-                configuration.trigger()
+                triggerAfterSinking()
             } label: {
                 configuration.label
             }
@@ -47,6 +45,28 @@ struct PushDownButtonStyle: PrimitiveButtonStyle {
             .compositingGroup()
             .shadow(color: shadowColor, radius: 0, x: 0, y: isSunk ? 0 : Layout.depth)
             .offset(y: isSunk ? Layout.depth : 0)
+        }
+
+        /// ボタンの処理を動かす。一瞬押しで、まだ沈み切っていないときは、沈み切ってから動かす。
+        /// すぐに動かすと、次の画面が同時に動き始めて、沈む動きが隠れるため（待つのは長くても pressDuration）
+        private func triggerAfterSinking() {
+            guard !isWaitingToTrigger else { return }
+
+            if !isSunk {
+                sink()
+                riseAfterSinking()
+            }
+            guard ContinuousClock.now < sinkEndTime else {
+                configuration.trigger()
+                return
+            }
+
+            isWaitingToTrigger = true
+            Task {
+                try? await Task.sleep(until: sinkEndTime)
+                isWaitingToTrigger = false
+                configuration.trigger()
+            }
         }
 
         private func sink() {
