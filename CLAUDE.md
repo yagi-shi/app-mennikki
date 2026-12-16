@@ -43,7 +43,6 @@
 - UITableView、UICollectionViewは必要に応じてUIViewControllerに配置
 - これにより将来的な機能拡張に柔軟に対応できる
 - ViewController は、表示と画面の移動だけを受け持つ。記録の読み書きや、画面に出す値の組み立ては ViewModel に置く
-- ViewModel の値の変更は `observeChanges(_:)` で受け取る（iOS 17 の UIKit は `@Observable` の変更を自動では受け取れないため）。渡す処理の中では、ViewController を `[weak self]` で参照する
 
 #### Auto Layout（UIKit の画面）
 - `translatesAutoresizingMaskIntoConstraints = false` を設定
@@ -58,9 +57,7 @@
 - バックグラウンドコンテキストでのデータ操作を考慮
 - 一覧の記録は、ViewModel が **NSFetchedResultsController** で取り出す（`RecordListViewModel`）
   - NSFetchedResultsControllerDelegateで変更を検知し、controllerDidChangeContent(_:)で ViewModel の記録の配列を更新する
-  - ViewController は `observeChanges(_:)` で配列の変更を受け取り、collectionView.reloadData()を呼び出す
-  - collectionView のデータソースは、描き直したときに受け取った配列の写しを使う（ViewModel の配列が先に変わっても、collectionView の件数とずれないように）
-  - より詳細な制御が必要な場合は、performBatchUpdates(_:completion:)を使用
+  - 一覧の画面（SwiftUI の `RecordGridView`）は、ViewModel の記録の配列を読んで描く。配列が変わると、自動で描き直される
 
 ### 3. デザインシステム
 
@@ -70,7 +67,7 @@
 - UIKit の定義にもある色は、SwiftUI の定義でも同じ名前・同じ値にする（`Color+AppTests` で確かめる）。UIKit の定義は、#27 で UIKit の画面がなくなったときに消す
 - フォントは定義を使い、その場でサイズを書かない（`Font.system(size:)`、`UIFont.rounded(ofSize:weight:)`、`UIFont.systemFont(ofSize:)` を画面のコードで直接使わない）。新しい用途のフォントが必要なときは、先に定義を追加する
 - フォントの定義は、iOS の標準の文字サイズの段階（テキストスタイル）から作り（SwiftUI は `Font.rounded(_:weight:)`、UIKit は `UIFont.rounded(_:weight:)`）、独自のサイズは作らない（例外はタブバーのみ）。SwiftUI のフォントの定義は、画面で使うものから足す
-- 例外として、SF Symbols のアイコンの大きさは、文字ではないのでフォントの定義を使わない。SwiftUI の画面では、View の定数（例: `private enum Layout`）に書いた大きさで `.font(.system(size:weight:))` を使う。`.resizable()` で引き伸ばさない。アイコンの大きさは、UIKit の画面と同じく、「テキストサイズ」の設定では変えない。#27 のあとに、アイコンも文字と一緒に大きくする形に変え、この例外をなくす（README の TODO）
+- 例外として、SF Symbols のアイコンの大きさは、文字ではないのでフォントの定義を使わない。SwiftUI の画面では、View の定数（例: `private enum Layout`）に書いた大きさで `.font(.system(size:weight:))` を使う。`.resizable()` で引き伸ばさない。アイコンの大きさは、UIKit の画面と同じく、「テキストサイズ」の設定では変えない（ただし、記録一覧の「検索を終了」の × は、UIKit の画面で検索欄の文字と一緒に大きくしていたので、`@ScaledMetric` で同じく大きくする）。#27 のあとに、アイコンも文字と一緒に大きくする形に変え、この例外をなくす（README の TODO）
 - 再利用可能なコンポーネントを作成（ボタン、カード、タグなど）
 
 ### 4. データ管理
@@ -104,17 +101,16 @@
 
 ```
 mennikki/
-├── Models/              # Core Dataモデル、Enum定義（RamenType, Prefecture, RootScreen）、詳細画面のヘッダーの高さ（RecordDetailHeader）、保存する写真の縮小と変換（RecordPhotoEncoder）
-├── Views/               # セル（RecordCell）、SwiftUI の画面（StoreLoadErrorView, RecordDetailView, AddRecordView）と部品（StarRatingInputView, PushDownButtonStyle）
-├── ViewModels/          # 画面ごとのViewModel（RecordListViewModel, RecordDetailViewModel, AddRecordViewModel）、変更を受け取る observeChanges(_:)
-├── ViewControllers/     # 画面ごとのViewController
-│   ├── BaseRecordListViewController.swift   # 一覧画面の共通基底クラス
-│   ├── RecordListViewController.swift       # 記録一覧（検索・フィルター付き）
-│   ├── FavoriteListViewController.swift     # お気に入り一覧
-│   ├── RecordDetailViewController.swift     # 記録詳細（SwiftUI の RecordDetailView を入れる、#27 の移行中のつなぎ）
-│   └── AddRecordViewController.swift        # 新規作成・編集（SwiftUI の AddRecordView を入れる、#27 の移行中のつなぎ）
+├── Models/              # Core Dataモデル、Enum定義（RamenType, Prefecture, RootScreen）、詳細画面のヘッダーの高さ（RecordDetailHeader）、保存する写真の縮小と変換（RecordPhotoEncoder）、一覧のカードに出す値（RecordCardContent）とサムネイル（RecordThumbnail）
+├── Views/               # SwiftUI の画面（StoreLoadErrorView, RecordListView, FavoriteListView, RecordDetailView, AddRecordView）と部品（RecordGridView, RecordCardView, RecordListEmptyStateView, StarRatingInputView, PushDownButtonStyle）
+├── ViewModels/          # 画面ごとのViewModel（RecordListViewModel, RecordDetailViewModel, AddRecordViewModel）
+├── ViewControllers/     # SwiftUI の画面を、UIKit のタブとナビゲーションの中で出すための入れ物（#27 の移行中のつなぎ）
+│   ├── RecordListViewController.swift       # 記録一覧（SwiftUI の RecordListView を入れる）
+│   ├── FavoriteListViewController.swift     # お気に入り一覧（SwiftUI の FavoriteListView を入れる）
+│   ├── RecordDetailViewController.swift     # 記録詳細（SwiftUI の RecordDetailView を入れる）
+│   └── AddRecordViewController.swift        # 新規作成・編集（SwiftUI の AddRecordView を入れる）
 ├── Managers/            # CoreDataManager（シングルトン）
-├── Extensions/          # Color, Font（SwiftUI）、UIColor, UIFont, UIImage, UIView, UINavigationBar, UITabBar 拡張
+├── Extensions/          # Color, Font（SwiftUI）、UIColor（種類の色は UIView+App.swift）, UIFont, UIImage, UINavigationBar, UITabBar 拡張
 └── Resources/           # Assets、Core Dataモデルファイル
 ```
 

@@ -84,8 +84,8 @@ flowchart TD
 
     %% ── 一覧（タブ切り替え） ──
     subgraph 一覧
-        List["記録一覧画面（RecordListViewController）検索・フィルター"]
-        Fav["お気に入り一覧画面（FavoriteListViewController）"]
+        List["記録一覧画面（RecordListView）検索・フィルター"]
+        Fav["お気に入り一覧画面（FavoriteListView）"]
     end
 
     TabBar -->|"記録タブをタップ"| List
@@ -93,14 +93,14 @@ flowchart TD
 
     %% ── 詳細・編集 ──
     subgraph 詳細
-        Detail["記録詳細画面（RecordDetailViewController）"]
+        Detail["記録詳細画面（RecordDetailView）"]
     end
 
     List -->|"セルをタップ"| Detail
     Fav  -->|"セルをタップ"| Detail
 
     subgraph 編集
-        Edit("記録編集画面（AddRecordViewController）")
+        Edit("記録編集画面（AddRecordView）")
     end
 
     Detail --o|"編集ボタンをタップ"| Edit
@@ -109,7 +109,7 @@ flowchart TD
 
     %% ── 新規記録（モーダル） ──
     subgraph 新規記録
-        Add("新規記録画面（AddRecordViewController）")
+        Add("新規記録画面（AddRecordView）")
     end
 
     List --o|"＋ボタンをタップ"| Add
