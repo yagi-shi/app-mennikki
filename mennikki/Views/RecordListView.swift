@@ -147,7 +147,7 @@ struct RecordListView: View {
     /// 入力中に、欄の中に出す消去ボタン。押すと文字だけを消し、入力は続ける
     private var searchClearButton: some View {
         Button {
-            searchFieldText = ""
+            clearSearchFieldText()
         } label: {
             Image(systemName: "xmark.circle.fill")
                 .font(.system(size: Layout.searchClearIconSize))
@@ -161,6 +161,19 @@ struct RecordListView: View {
         // 押せる範囲を広げた分で、検索欄が高くならないようにする
         .padding(.vertical, -Layout.searchClearVerticalHitPadding)
         .accessibilityLabel("テキストを消去")
+    }
+
+    /// 欄の文字を消す。入力は続ける
+    // HACK: 一度に空にすると、文字は空になっても、欄の表示だけが残ることがある（英字でも、確定した日本語でも起きる）。
+    // TextField の不具合で、iOS 17 ごろから報告がある（https://developer.apple.com/forums/thread/776161 ）。
+    // 1 文字消してから、次の順番で残りを消すと、表示も消える。5 つ目の子 issue で標準の検索（.searchable）にしたら、要らなくなる
+    private func clearSearchFieldText() {
+        guard !searchFieldText.isEmpty else { return }
+
+        searchFieldText.removeLast()
+        DispatchQueue.main.async {
+            searchFieldText = ""
+        }
     }
 
     /// 検索を終了するボタン。欄の中の消去ボタン（塗りつぶしの丸に ×）と見分けられるよう、
