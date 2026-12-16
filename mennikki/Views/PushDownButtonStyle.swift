@@ -37,14 +37,16 @@ struct PushDownButtonStyle: PrimitiveButtonStyle {
                 configuration.trigger()
             } label: {
                 configuration.label
-                    // 影を、ボタンの文字ではなく、ボタン全体の形に付ける
-                    .compositingGroup()
-                    .shadow(color: shadowColor, radius: 0, x: 0, y: isSunk ? 0 : Layout.depth)
-                    .offset(y: isSunk ? Layout.depth : 0)
             }
             .buttonStyle(PressStateReportingStyle { isPressed in
                 if isPressed { sink() } else { riseAfterSinking() }
             })
+            // 影と沈み込みは、標準のボタンの外側に付ける。
+            // ラベルの中で付けると、iOS 18 では 2 重にかかり、影の高さも沈む深さも 2 倍になる（iOS 26 では起きない）
+            // 影を、ボタンの文字ではなく、ボタン全体の形に付ける
+            .compositingGroup()
+            .shadow(color: shadowColor, radius: 0, x: 0, y: isSunk ? 0 : Layout.depth)
+            .offset(y: isSunk ? Layout.depth : 0)
         }
 
         private func sink() {
