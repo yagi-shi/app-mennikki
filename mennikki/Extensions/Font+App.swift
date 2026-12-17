@@ -5,8 +5,7 @@
 
 import SwiftUI
 
-/// SwiftUI の画面で使う、アプリのフォント。
-/// UIKit の定義（UIFont+App.swift）と同じく、iOS の標準の文字サイズの段階（テキストスタイル）から丸い書体で作る。
+/// アプリのフォント。iOS の標準の文字サイズの段階（テキストスタイル）から丸い書体で作る。
 /// テキストスタイルから作ったフォントは、「テキストサイズ」の設定に合わせて自動で拡大・縮小する
 extension Font {
 
@@ -35,11 +34,6 @@ extension Font {
     /// ボタンテキスト
     static var appButton: Font {
         rounded(.callout, weight: .bold)
-    }
-
-    /// 記録一覧の検索欄
-    static var appSearchField: Font {
-        rounded(.callout, weight: .regular)
     }
 
     /// 店舗名（一覧のカード）

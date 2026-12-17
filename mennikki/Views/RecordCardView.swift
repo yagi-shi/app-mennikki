@@ -184,7 +184,7 @@ struct RecordCardView: View {
         static let photoAreaHeightRatio: CGFloat = 0.6
         static let placeholderIconOpacity: CGFloat = 0.6
 
-        // SF Symbols のアイコンの大きさ。今の UIKit の画面と同じく、「テキストサイズ」の設定では変えない
+        // SF Symbols のアイコンの大きさ。移行前の UIKit の画面と同じく、「テキストサイズ」の設定では変えない
         /// UIKit の画面は、40pt の記号を 52pt の枠に合わせて引き伸ばして出していた。画像で比べて、同じ大きさに見える値にした
         static let placeholderIconSize: CGFloat = 44
         static let favoriteIconSize: CGFloat = 10

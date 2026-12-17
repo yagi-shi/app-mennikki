@@ -5,12 +5,9 @@
 
 import SwiftUI
 
-/// SwiftUI の画面で使う、アプリの色。
-/// UIKit の定義（UIColor+App.swift）にもある色は、同じ名前・同じ値にする（Color+AppTests で確かめる）。
-/// UIKit の定義は、#27 で UIKit の画面がなくなったときに消す
+/// アプリの色。値は、デザインガイドライン（docs/10_design/04_デザインガイドライン.md）の表と同じにする（Color+AppTests で確かめる）
 extension Color {
-    /// 起動画面（LaunchScreen.storyboard）の背景と同じベージュ。起動画面から自然につなぐ画面で使う。
-    /// 起動画面は Storyboard で色を指定しているので、UIKit の定義にはない
+    /// 起動画面（LaunchScreen.storyboard）の背景と同じベージュ。起動画面から自然につなぐ画面で使う
     static let appLaunchBackground = Color(.displayP3, red: 235/255, green: 234/255, blue: 213/255)
 
     static let appPrimary    = Color(red: 255/255, green: 75/255,  blue: 75/255)   // red
@@ -25,21 +22,14 @@ extension Color {
     static let appCardBorder  = Color(red: 235/255, green: 235/255, blue: 235/255)
 
     /// 入力欄の枠の色（appFieldBorder）を、透けさせない色。
-    /// 登録・編集画面の写真の欄で、カメラのアイコンに使い、透けさせて枠と背景にも使う。
-    /// UIKit の画面では、appFieldBorder の不透明度を変えて作っていたので、UIKit の定義にはない
+    /// 登録・編集画面の写真の欄で、カメラのアイコンに使い、透けさせて枠と背景にも使う
     static let appFieldBorderOpaque = Color(red: 149/255, green: 165/255, blue: 166/255)
-    /// 登録・編集画面の保存ボタンの下に出す、ぼかさない影の色（appSuccess を濃くした緑）。
-    /// UIKit の画面では、画面の中に直接書いていたので、UIKit の定義にはない
+    /// 登録・編集画面の保存ボタンの下に出す、ぼかさない影の色（appSuccess を濃くした緑）
     static let appSuccessShadow = Color(red: 50/255, green: 140/255, blue: 0/255)
-    /// 記録一覧の＋ボタンの下に出す、ぼかさない影の色（appPrimary を濃くした赤）。
-    /// UIKit の画面では、画面の中に直接書いていたので、UIKit の定義にはない
+    /// 記録一覧の＋ボタンの下に出す、ぼかさない影の色（appPrimary を濃くした赤）
     static let appPrimaryShadow = Color(red: 180/255, green: 40/255, blue: 40/255)
-    /// 一覧のカードの、塗りつぶさない星の色。
-    /// UIKit の画面では、画面の中に直接書いていたので、UIKit の定義にはない
+    /// 一覧のカードの、塗りつぶさない星の色
     static let appCardEmptyStar = Color(red: 220/255, green: 220/255, blue: 220/255)
-    /// 記録一覧の検索欄と、その右の「検索を終了」の丸の背景の色。
-    /// UIKit の画面では、画面の中に直接書いていたので、UIKit の定義にはない
-    static let appSearchFieldBackground = Color(white: 0.95)
 
     // MARK: - Ramen Type Colors
 

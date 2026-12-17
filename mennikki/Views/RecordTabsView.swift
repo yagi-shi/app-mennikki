@@ -1,0 +1,214 @@
+//
+//  RecordTabsView.swift
+//  mennikki
+//
+
+import SwiftUI
+import CoreData
+import StoreKit
+
+/// 記録とお気に入りのタブ。
+/// タブごとに、一覧から詳細画面へ進む道のり（NavigationStack）と、全画面で開く登録・編集画面を持つ。
+/// どの画面を開いているかは RecordTabNavigation が受け持つ。この View は、その状態に合わせて画面を出す
+struct RecordTabsView: View {
+
+    /// 記録の読み書きに使う。省くと shared を使う（画面を画像で見比べるときに、インメモリのものを渡せるように、外から受け取る）
+    var dataManager: CoreDataManager = .shared
+
+    var body: some View {
+        TabView {
+            Tab("記録", systemImage: "fork.knife") {
+                RecordListTab(dataManager: dataManager)
+                    .appTabBar()
+            }
+            Tab("お気に入り", systemImage: "heart.fill") {
+                FavoriteListTab(dataManager: dataManager)
+                    .appTabBar()
+            }
+        }
+        .tint(Color.appPrimary)
+    }
+}
+
+// MARK: - タブ
+
+/// 記録のタブ。記録一覧から、詳細画面と、登録・編集画面を開く
+private struct RecordListTab: View {
+
+    let dataManager: CoreDataManager
+    @State private var viewModel: RecordListViewModel
+    @State private var navigation = RecordTabNavigation()
+
+    init(dataManager: CoreDataManager) {
+        self.dataManager = dataManager
+        let viewModel = RecordListViewModel(scope: .allRecords, dataManager: dataManager)
+        viewModel.load()
+        _viewModel = State(initialValue: viewModel)
+    }
+
+    var body: some View {
+        NavigationStack(path: $navigation.path) {
+            RecordListView(
+                viewModel: viewModel,
+                onSelectRecord: navigation.showDetail(of:),
+                onAdd: navigation.showNewRecordEditor
+            )
+            .appNavigationBar()
+            .recordDetailDestination(navigation: navigation, dataManager: dataManager)
+        }
+        .recordEditor(navigation: navigation, dataManager: dataManager)
+    }
+}
+
+/// お気に入りのタブ。お気に入り一覧から、詳細画面と、編集画面を開く
+private struct FavoriteListTab: View {
+
+    let dataManager: CoreDataManager
+    @State private var viewModel: RecordListViewModel
+    @State private var navigation = RecordTabNavigation()
+    /// 一覧が出るたびに変えて、カードを出し直す（浮かび上がらせ直す）
+    @State private var revealTrigger = 0
+
+    init(dataManager: CoreDataManager) {
+        self.dataManager = dataManager
+        let viewModel = RecordListViewModel(scope: .favoritesOnly, dataManager: dataManager)
+        viewModel.load()
+        _viewModel = State(initialValue: viewModel)
+    }
+
+    var body: some View {
+        NavigationStack(path: $navigation.path) {
+            FavoriteListView(
+                viewModel: viewModel,
+                revealTrigger: revealTrigger,
+                onSelectRecord: navigation.showDetail(of:)
+            )
+            .onAppear {
+                // 詳細画面でお気に入りを外して戻ったときに、一覧から消すため、出るたびに読み直す
+                viewModel.reload()
+                revealTrigger += 1
+            }
+            .appNavigationBar()
+            .recordDetailDestination(navigation: navigation, dataManager: dataManager)
+        }
+        .recordEditor(navigation: navigation, dataManager: dataManager)
+    }
+}
+
+// MARK: - 詳細画面
+
+/// 詳細画面。編集画面を閉じたときと、画面がもう一度出たときに、記録を読み直す。記録が消えていたら、一覧に戻る
+private struct RecordDetailScreen: View {
+
+    let navigation: RecordTabNavigation
+    @State private var viewModel: RecordDetailViewModel
+
+    init(recordID: NSManagedObjectID, navigation: RecordTabNavigation, dataManager: CoreDataManager) {
+        self.navigation = navigation
+        let viewModel = RecordDetailViewModel(recordID: recordID, dataManager: dataManager)
+        viewModel.reload()
+        _viewModel = State(initialValue: viewModel)
+    }
+
+    var body: some View {
+        RecordDetailView(
+            viewModel: viewModel,
+            onEdit: showEditor,
+            onDelete: navigation.closeDetail
+        )
+        .appNavigationBar()
+        // ほかのタブで記録を変えたり消したりしてから、このタブに戻ったときのため
+        .onAppear(perform: reloadRecord)
+        .onChange(of: navigation.editorCloseCount, reloadRecord)
+    }
+
+    private func showEditor() {
+        guard let record = viewModel.record else { return }
+
+        navigation.showEditor(for: record)
+    }
+
+    /// 変わった内容を出す。記録が消えていたら、一覧に戻る
+    private func reloadRecord() {
+        viewModel.reload()
+        if viewModel.shouldClose {
+            navigation.closeDetail()
+        }
+    }
+}
+
+// MARK: - 登録・編集画面
+
+/// 登録・編集画面を全画面で開く。保存して閉じ、記録の総数が節目になったときは、閉じ終わったあとにストア評価を頼む
+private struct RecordEditorPresenter: ViewModifier {
+
+    @Bindable var navigation: RecordTabNavigation
+    let dataManager: CoreDataManager
+    @Environment(\.requestReview) private var requestReview
+
+    func body(content: Content) -> some View {
+        content
+            .fullScreenCover(item: $navigation.editor, onDismiss: editorDidClose) { editor in
+                RecordEditorScreen(editor: editor, navigation: navigation, dataManager: dataManager)
+            }
+    }
+
+    private func editorDidClose() {
+        let shouldRequestReview = navigation.editorDidClose()
+        if shouldRequestReview {
+            requestReview()
+        }
+    }
+}
+
+/// 登録・編集画面。入力の値を持つ ViewModel を、画面を開いている間、作り直さずに持ち続ける
+private struct RecordEditorScreen: View {
+
+    let navigation: RecordTabNavigation
+    @State private var viewModel: AddRecordViewModel
+
+    init(editor: RecordTabNavigation.Editor, navigation: RecordTabNavigation, dataManager: CoreDataManager) {
+        self.navigation = navigation
+        switch editor {
+        case .newRecord:
+            _viewModel = State(initialValue: AddRecordViewModel(dataManager: dataManager))
+        case .edit(let record):
+            _viewModel = State(initialValue: AddRecordViewModel(recordToEdit: record, dataManager: dataManager))
+        }
+    }
+
+    var body: some View {
+        AddRecordView(
+            viewModel: viewModel,
+            onCancel: navigation.closeEditor,
+            onSaved: navigation.closeEditorAfterSaving(requestingReview:)
+        )
+    }
+}
+
+// MARK: - 画面の移動と、バーの見た目
+
+private extension View {
+
+    func recordDetailDestination(navigation: RecordTabNavigation, dataManager: CoreDataManager) -> some View {
+        navigationDestination(for: NSManagedObjectID.self) { recordID in
+            RecordDetailScreen(recordID: recordID, navigation: navigation, dataManager: dataManager)
+        }
+    }
+
+    func recordEditor(navigation: RecordTabNavigation, dataManager: CoreDataManager) -> some View {
+        modifier(RecordEditorPresenter(navigation: navigation, dataManager: dataManager))
+    }
+
+    /// ナビゲーションバーを、白い背景で、透けさせずに出す
+    func appNavigationBar() -> some View {
+        toolbarBackground(Color.white, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
+    }
+
+    /// タブバーを、白い背景で、透けさせずに出す
+    func appTabBar() -> some View {
+        toolbarBackground(Color.white, for: .tabBar)
+            .toolbarBackground(.visible, for: .tabBar)
+    }
+}

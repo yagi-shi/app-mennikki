@@ -49,7 +49,7 @@ struct RecordListEmptyStateView: View {
     }
 
     private enum Layout {
-        // SF Symbols のアイコンの大きさ。今の UIKit の画面と同じく、「テキストサイズ」の設定では変えない
+        // SF Symbols のアイコンの大きさ。移行前の UIKit の画面と同じく、「テキストサイズ」の設定では変えない
         static let iconSize: CGFloat = 80
         static let spacing: CGFloat = 16
         static let horizontalPadding: CGFloat = 32

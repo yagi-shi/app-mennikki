@@ -10,7 +10,7 @@ import SwiftUI
 /// - 下部: 白い背景の情報エリア
 ///
 /// 記録の読み込みや、画面に出す値の組み立ては RecordDetailViewModel が受け持つ。この画面は、表示だけを行う。
-/// 編集画面を開くことと一覧に戻ることは、#27 の移行中は、この画面を入れている RecordDetailViewController が受け持つ
+/// 編集画面を開くことと一覧に戻ることは、この画面を入れている RecordTabsView が受け持つ
 struct RecordDetailView: View {
 
     let viewModel: RecordDetailViewModel
@@ -82,7 +82,7 @@ struct RecordDetailView: View {
                         .scaledToFill()
                 }
                 .clipped()
-                // 今の UIKit の画面と同じく、読み上げの対象にしない
+                // 移行前の UIKit の画面と同じく、読み上げの対象にしない
                 .accessibilityHidden(true)
         } else {
             typeColor
@@ -304,7 +304,7 @@ struct RecordDetailView: View {
     }
 
     private enum Layout {
-        // SF Symbols のアイコンの大きさ。今の UIKit の画面と同じく、「テキストサイズ」の設定では変えない
+        // SF Symbols のアイコンの大きさ。移行前の UIKit の画面と同じく、「テキストサイズ」の設定では変えない
         static let placeholderIconSize: CGFloat = 60
         static let placeholderIconOpacity: CGFloat = 0.6
         static let favoriteIconSize: CGFloat = 18
