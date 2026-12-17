@@ -30,6 +30,13 @@ struct InfoPlistTests {
         ])
     }
 
+    @Test("アプリが対応する最も古い iOS が 18.0 になっている")
+    func minimumOSVersionIs18() {
+        let minimumOSVersion = Bundle.main.object(forInfoDictionaryKey: "MinimumOSVersion") as? String
+
+        #expect(minimumOSVersion == "18.0")
+    }
+
     // MARK: - Helper Methods
 
     /// アプリ本体の Info.plist を、端末の種類による読み替えをせずにそのまま読む
