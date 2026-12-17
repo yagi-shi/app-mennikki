@@ -121,7 +121,7 @@ flowchart TD
 ## ⚙️ 技術情報
 
 - **プラットフォーム**: iOS 18.0+
-- **言語**: Swift / UIKit
+- **言語**: Swift / SwiftUI
 - **データ保存**: Core Data（ローカルのみ、外部サーバーへの送信なし）
 - **外部依存**: なし（Apple 標準フレームワークのみ使用）
 - **開発手法**: issue 駆動 × 仕様駆動 × テスト駆動（issue に仕様と受け入れ条件を書き、テストに落としてから実装）
@@ -135,7 +135,7 @@ flowchart TD
 #### 🔥 優先度高
 - [X] Xcode Cloud で、PR ごとに自動テストを動かす
 - [ ] MVC->MVVMに変更する（#26）
-- [ ] UIKit->SwiftUIに変更する（#27）
+- [X] UIKit->SwiftUIに変更する（#27）
 
 #### 🌱 優先度低
 - [ ] Xcode 27 以降に上げる（SwiftUI のあと、第一優先で行う。Xcode Cloud のワークフローの版も、あわせて上げる）
