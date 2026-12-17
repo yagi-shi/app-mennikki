@@ -6,14 +6,14 @@
 
 **プラットフォーム:** iOS 18.0+
 **開発言語:** Swift
-**UI:** SwiftUI（#27 で UIKit から移行した。Storyboard不使用）
+**UI:** SwiftUI（#27 で UIKit から移行した。Storyboard は起動画面だけで使う）
 **データ永続化:** Core Data（ローカルのみ）
 
 ---
 
 ## 技術スタック
 
-- **UI構築**: SwiftUI（アプリの入口も SwiftUI の `App`。Storyboard/XIB不使用）
+- **UI構築**: SwiftUI（アプリの入口も SwiftUI の `App`。Storyboard/XIB は起動画面だけで使う）
 - **データ永続化**: Core Data
 - **レイアウト**: SwiftUI のスタック（VStack、HStack など）
 - **画像選択**: PhotosPicker（SwiftUI）
@@ -29,6 +29,7 @@
 #### Storyboard/XIB不使用
 - **全てのUIをコードで構築する**
 - アプリの入口は SwiftUI の `App`（`MennikkiApp`）。Main.storyboard と SceneDelegate は使わない
+- 例外として、起動画面（`LaunchScreen.storyboard`）は、iOS の仕組み上 Storyboard で作る
 
 #### SwiftUI の画面
 - 画面は SwiftUI で作る
