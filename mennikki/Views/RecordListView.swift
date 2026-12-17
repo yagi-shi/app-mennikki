@@ -22,7 +22,7 @@ struct RecordListView: View {
 
     /// 検索欄に入っている文字。絞り込みに使う文字（ViewModel の filter.searchText）は、打ち終わってから変わる
     @State private var searchFieldText = ""
-    /// 検索中かどうか（「キャンセル」を押すと false になる）
+    /// 検索中かどうか。検索を終えるボタン（iOS 18 は「キャンセル」、iOS 26 は欄の右の ×）を押すと false になる
     @State private var isSearching = false
     @FocusState private var isSearchFieldFocused: Bool
 
@@ -87,9 +87,9 @@ struct RecordListView: View {
         .onChange(of: searchFieldText) { _, searchText in
             viewModel.setSearchTextAfterTyping(searchText)
         }
-        .onChange(of: isSearching) { _, isSearching in
-            // 「キャンセル」で検索を終えたときは、打ち終わるのを待たずに、すぐにすべての記録に戻す
-            if !isSearching {
+        .onChange(of: isSearching) { _, isStillSearching in
+            // 検索を終えるボタンで終えたときは、打ち終わるのを待たずに、すぐに店名の検索を外す
+            if !isStillSearching {
                 viewModel.endSearch()
             }
         }
@@ -223,7 +223,7 @@ struct RecordListView: View {
     }
 
     private enum Layout {
-        // SF Symbols のアイコンの大きさ。「テキストサイズ」の設定では変えない（CLAUDE.md の「デザインシステム」の例外）
+        // SF Symbols のアイコンの大きさ。移行前の UIKit の画面と同じく、「テキストサイズ」の設定では変えない
         static let addIconSize: CGFloat = 22
 
         static let addButtonSize: CGFloat = 56

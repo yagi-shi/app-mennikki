@@ -12,7 +12,7 @@ import StoreKit
 /// どの画面を開いているかは RecordTabNavigation が受け持つ。この View は、その状態に合わせて画面を出す
 struct RecordTabsView: View {
 
-    /// 記録の読み書きに使う。省くと shared を使う（画面を画像で見比べるときに、インメモリのものを渡せるように、外から受け取る）
+    /// 記録の読み書きに使う。省くと shared を使う。中の画面の ViewModel には、すべてこれを渡す
     var dataManager: CoreDataManager = .shared
 
     var body: some View {
@@ -41,6 +41,9 @@ private struct RecordListTab: View {
 
     init(dataManager: CoreDataManager) {
         self.dataManager = dataManager
+        // 移行前の画面と同じく、一覧を最初に描く前に記録を読んでおく。
+        // State の初期値は、この View が作り直されるたびに作られるが、使うのは最初の 1 つだけ（ほかは捨てられる）。
+        // 作り直されるのはタブの画面が作り直されるときだけで、まれなので、読み直しの手間は気にしない
         let viewModel = RecordListViewModel(scope: .allRecords, dataManager: dataManager)
         viewModel.load()
         _viewModel = State(initialValue: viewModel)
@@ -71,6 +74,7 @@ private struct FavoriteListTab: View {
 
     init(dataManager: CoreDataManager) {
         self.dataManager = dataManager
+        // 記録のタブ（RecordListTab）と同じく、最初に描く前に記録を読んでおく
         let viewModel = RecordListViewModel(scope: .favoritesOnly, dataManager: dataManager)
         viewModel.load()
         _viewModel = State(initialValue: viewModel)
@@ -105,6 +109,8 @@ private struct RecordDetailScreen: View {
 
     init(recordID: NSManagedObjectID, navigation: RecordTabNavigation, dataManager: CoreDataManager) {
         self.navigation = navigation
+        // 移行前の画面と同じく、最初に描く前に記録を読んでおく。
+        // 一覧のタブが描き直されるたびに作り直されることがあるが、読むのは 1 件だけなので軽い（使うのは最初の 1 つだけ）
         let viewModel = RecordDetailViewModel(recordID: recordID, dataManager: dataManager)
         viewModel.reload()
         _viewModel = State(initialValue: viewModel)
@@ -154,8 +160,8 @@ private struct RecordEditorPresenter: ViewModifier {
     }
 
     private func editorDidClose() {
-        let shouldRequestReview = navigation.editorDidClose()
-        if shouldRequestReview {
+        navigation.editorDidClose()
+        if navigation.takeReviewRequest() {
             requestReview()
         }
     }

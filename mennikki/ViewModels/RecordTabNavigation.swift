@@ -76,10 +76,15 @@ final class RecordTabNavigation {
         editor = nil
     }
 
-    /// 登録・編集画面が閉じ終わったときに呼ぶ。ストア評価は、機能仕様書のとおり、閉じ終わってから頼む
-    /// - Returns: ストア評価を頼むかどうか。保存して閉じ、記録の総数が節目になったときだけ true
-    func editorDidClose() -> Bool {
+    /// 登録・編集画面が閉じ終わったときに呼ぶ。閉じた回数を増やし、詳細画面が変わった内容を読み直せるようにする
+    func editorDidClose() {
         editorCloseCount += 1
+    }
+
+    /// 閉じ終わったあとにストア評価を頼むかを取り出す。取り出したら消すので、次に閉じたときには頼まない。
+    /// ストア評価は、機能仕様書のとおり、登録・編集画面が閉じ終わってから頼む
+    /// - Returns: 保存して閉じ、頼むと決まっていた（closeEditorAfterSaving(requestingReview: true)）ときだけ true
+    func takeReviewRequest() -> Bool {
         let shouldRequestReview = shouldRequestReviewAfterClosing
         shouldRequestReviewAfterClosing = false
         return shouldRequestReview
