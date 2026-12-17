@@ -4,7 +4,7 @@
 
 ラーメンの食事履歴をシンプルに記録・管理できるiOSアプリ。明るく親しみやすいポップなデザインで、記録の追加・閲覧・検索・お気に入り管理が可能。
 
-**プラットフォーム:** iOS 17.0+
+**プラットフォーム:** iOS 18.0+
 **開発言語:** Swift
 **UI:** SwiftUI（#27 で UIKit から画面ごとに移行中。コードベース、Storyboard不使用）
 **データ永続化:** Core Data（ローカルのみ）
@@ -156,7 +156,7 @@ mennikki/
 ## 開発環境・注意事項
 
 - **Xcode** を使用。`PBXFileSystemSynchronizedRootGroup` によりファイルが自動追加されるため、pbxprojの手動編集は不要
-- **Deployment Target は iOS 17.0**（Swift 5.10 + Xcode 16.2 で `_swift_task_deinitOnExecutor` リンクエラーが発生するため iOS 15 から変更）
+- **Deployment Target は iOS 18.0**（2026-12-17 に 17.0 から上げた（#96）。標準の検索で、検索中もボタンを隠さない指定が iOS 17.1 からのため。iOS 18 は iOS 17 と同じ iPhone で動き、テストも iOS 18 と 26 で行っている。17.0 は、Swift 5.10 + Xcode 16.2 で `_swift_task_deinitOnExecutor` リンクエラーが発生したため、iOS 15 から変えたもの）
 - `UIButton.contentEdgeInsets` / `titleEdgeInsets` / `imageEdgeInsets` は iOS 15 deprecated。`UIButton.Configuration` または `NSString.size(withAttributes:)` で代替
 
 ## 開発フロー（必ずこの順で行う）
