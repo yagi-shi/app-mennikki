@@ -70,7 +70,8 @@ struct AddRecordView: View {
                     Button(action: onCancel) {
                         Image(systemName: "xmark")
                     }
-                    .navigationBarButtonColor()
+                    // iOS 26 のバーのボタンは、アクセントカラーでは色が付かず黒になるので、ここで色を決める
+                    .tint(Color.appPrimary)
                     // 保存している間に閉じると、閉じたあとに保存されてしまうので、押せなくする
                     .disabled(isSaving)
                     .accessibilityLabel("閉じる")
@@ -588,18 +589,6 @@ private struct EqualWidthHStack: Layout {
 // MARK: - 入力の欄の見た目と動き
 
 private extension View {
-
-    /// ナビゲーションバーのボタンの色。iOS 26 より前は appPrimary にする。
-    /// iOS 26 からは、標準のバーのボタンと同じく文字の色（黒）にし、検索欄の × の色とそろえる。
-    /// iOS 26 で色を決めないと、タブ（RecordTabsView）に付けた appPrimary を引き継いで赤になる
-    @ViewBuilder
-    func navigationBarButtonColor() -> some View {
-        if #available(iOS 26, *) {
-            tint(Color.primary)
-        } else {
-            tint(Color.appPrimary)
-        }
-    }
 
     /// 入力の欄の見た目（白い背景、角丸、枠）
     func inputFieldBackground(borderColor: Color) -> some View {

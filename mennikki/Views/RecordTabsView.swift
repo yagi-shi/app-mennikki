@@ -9,7 +9,9 @@ import StoreKit
 
 /// 記録とお気に入りのタブ。
 /// タブごとに、一覧から詳細画面へ進む道のり（NavigationStack）と、全画面で開く登録・編集画面を持つ。
-/// どの画面を開いているかは RecordTabNavigation が受け持つ。この View は、その状態に合わせて画面を出す
+/// どの画面を開いているかは RecordTabNavigation が受け持つ。この View は、その状態に合わせて画面を出す。
+/// 選んでいるタブの色は、アプリのアクセントカラー（アセットカタログの AccentColor）で決まる。
+/// タブに tint を付けると、iOS 26 で、中の画面のアラートや選択肢のボタンまで赤になるので、付けない
 struct RecordTabsView: View {
 
     /// 記録の読み書きに使う。省くと shared を使う。中の画面の ViewModel には、すべてこれを渡す
@@ -26,7 +28,6 @@ struct RecordTabsView: View {
                     .appTabBar()
             }
         }
-        .tint(Color.appPrimary)
     }
 }
 
