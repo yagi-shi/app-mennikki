@@ -168,7 +168,7 @@ struct RecordDetailViewModelTests {
 
         #expect(isSaved)
         #expect(viewModel.isFavorite)
-        #expect(manager.fetchFavoriteRecords().count == 1)
+        #expect(try savedFavoriteCount(in: manager) == 1)
     }
 
     // MARK: - 削除
@@ -217,5 +217,16 @@ struct RecordDetailViewModelTests {
     private func makeDate(year: Int, month: Int, day: Int) throws -> Date {
         let calendar = Calendar(identifier: .gregorian)
         return try #require(calendar.date(from: DateComponents(year: year, month: month, day: day)))
+    }
+
+    /// 保存先に書かれた、お気に入りの記録の数。
+    /// viewContext から読むと、まだ保存していない変更も含まれ、保存したかを確かめられないので、別のコンテキストから読む
+    private func savedFavoriteCount(in manager: CoreDataManager) throws -> Int {
+        let context = manager.newBackgroundContext()
+        return try context.performAndWait {
+            let request: NSFetchRequest<Record> = Record.fetchRequest()
+            request.predicate = NSPredicate(format: "isFavorite == true")
+            return try context.count(for: request)
+        }
     }
 }

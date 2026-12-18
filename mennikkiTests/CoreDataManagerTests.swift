@@ -61,6 +61,30 @@ struct CoreDataManagerTests {
         #expect(second.fetchAllRecords().isEmpty)
     }
 
+    // MARK: - お気に入り
+
+    @Test("お気に入りでない記録を切り替えると、お気に入りの状態が保存先に書かれる")
+    func toggleFavoriteOnSavesToStore() throws {
+        let manager = CoreDataManager(inMemory: true)
+        let record = try #require(manager.createRecord(storeName: "テスト軒", ramenType: .shoyu, visitDate: Date(), isFavorite: false))
+
+        let isSaved = manager.toggleFavorite(record)
+
+        #expect(isSaved)
+        #expect(try savedFavoriteCount(in: manager) == 1)
+    }
+
+    @Test("お気に入りの記録を切り替えると、お気に入りでない状態が保存先に書かれる")
+    func toggleFavoriteOffSavesToStore() throws {
+        let manager = CoreDataManager(inMemory: true)
+        let record = try #require(manager.createRecord(storeName: "テスト軒", ramenType: .shoyu, visitDate: Date(), isFavorite: true))
+
+        let isSaved = manager.toggleFavorite(record)
+
+        #expect(isSaved)
+        #expect(try savedFavoriteCount(in: manager) == 0)
+    }
+
     // MARK: - 登録済みの種類
 
     @Test("登録済みの記録に含まれる種類だけを、重複なく取得できる")
@@ -224,6 +248,17 @@ struct CoreDataManagerTests {
     /// `makeTemporaryStoreURL()` で作った一時フォルダを、中身ごと消す
     private func removeTemporaryDirectory(of storeURL: URL) {
         try? FileManager.default.removeItem(at: storeURL.deletingLastPathComponent())
+    }
+
+    /// 保存先に書かれた、お気に入りの記録の数。
+    /// viewContext から読むと、まだ保存していない変更も含まれ、保存したかを確かめられないので、別のコンテキストから読む
+    private func savedFavoriteCount(in manager: CoreDataManager) throws -> Int {
+        let context = manager.newBackgroundContext()
+        return try context.performAndWait {
+            let request: NSFetchRequest<Record> = Record.fetchRequest()
+            request.predicate = NSPredicate(format: "isFavorite == true")
+            return try context.count(for: request)
+        }
     }
 
     /// アプリ本体が使うストア。設定の確認だけに使い、書き込まない
