@@ -52,7 +52,7 @@
 - 詳細は `docs/10_design/04_デザインガイドライン.md` を参照
 - `Color+App.swift`、`Font+App.swift`（Color、Font の extension）の定義を使う
 - 色の値は、デザインガイドラインの表と同じにする（`Color+AppTests` で確かめる）
-- アプリのアクセントカラー（アセットカタログの `AccentColor`）は、appPrimary と同じ色にする（`Color+AppTests` で確かめる）。画面全体（タブなど）に `.tint` を付けない（iOS 26 で、アラートや選択肢のボタンまで色が移るため）。iOS 26 のバーのボタンは、アクセントカラーでは色が付かないので、赤にするボタンにだけ `.tint` を付ける
+- アプリのアクセントカラー（アセットカタログの `AccentColor`）は、appPrimary と同じ色にする（`Color+AppTests` で確かめる）。画面全体（タブなど）に `.tint` を付けない（iOS 26 で、アラートや選択肢のボタンまで色が移るため）。iOS 26 のバーのボタンは、アクセントカラーでは色が付かないので、色を付けるボタンには、ボタンごとに `.tint` を付ける
 - フォントは定義を使い、その場でサイズを書かない（`Font.system(size:)` を画面のコードで直接使わない）。新しい用途のフォントが必要なときは、先に定義を追加する
 - フォントの定義は、iOS の標準の文字サイズの段階（テキストスタイル）から `Font.rounded(_:weight:)` で作り、独自のサイズは作らない。ナビゲーションバーとタブバーの文字は、標準の書体のまま使う（#27 で決めた）
 - 例外として、SF Symbols のアイコンの大きさは、文字ではないのでフォントの定義を使わない。View の定数（例: `private enum Layout`）に書いた大きさで `.font(.system(size:weight:))` を使う。`.resizable()` で引き伸ばさない。アイコンの大きさは、移行前の UIKit の画面と同じく、「テキストサイズ」の設定では変えない（ただし、記録一覧の「検索を終了」の × は、移行前の UIKit の画面で検索欄の文字と一緒に大きくしていたので、`@ScaledMetric` で同じく大きくする）。今後、アイコンも文字と一緒に大きくする形に変え、この例外をなくす（README の TODO）
@@ -95,7 +95,8 @@ mennikki/
 ├── ViewModels/          # 画面ごとのViewModel（RecordListViewModel, RecordDetailViewModel, AddRecordViewModel）と、タブの中の画面の移動の状態（RecordTabNavigation）
 ├── Managers/            # CoreDataManager（シングルトン）
 ├── Extensions/          # Color, Font, UIImage 拡張
-└── Resources/           # Assets、Core Dataモデルファイル
+├── Assets.xcassets      # 画像と色（アプリのアクセントカラーの AccentColor を含む）
+└── mennikki.xcdatamodeld # Core Data のモデルファイル
 ```
 
 ---
