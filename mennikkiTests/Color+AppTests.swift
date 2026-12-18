@@ -38,6 +38,14 @@ struct ColorAppTests {
         }
     }
 
+    @Test("アプリのアクセントカラー（アセットカタログの AccentColor）が、デザインガイドラインのとおり appPrimary と同じ #FF4B4B である")
+    func accentColorMatchesAppPrimary() throws {
+        // アプリの本体のアセットカタログから読む（テストの側のバンドルには入っていない）
+        let accentColor = try #require(UIColor(named: "AccentColor", in: Bundle(for: CoreDataManager.self), compatibleWith: nil))
+
+        #expect(opaqueHex(of: Color(uiColor: accentColor)) == "#FF4B4B")
+    }
+
     @Test("入力欄の枠の色（appFieldBorder）が、デザインガイドラインの rgba(149, 165, 166, 0.2) と同じである")
     func fieldBorderMatchesDesignGuideline() {
         #expect(rgba255(of: .appFieldBorder) == [149, 165, 166, Int((0.2 * 255).rounded())])
