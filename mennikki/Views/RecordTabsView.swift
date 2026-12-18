@@ -57,7 +57,7 @@ private struct RecordListTab: View {
                 onSelectRecord: navigation.showDetail(of:),
                 onAdd: navigation.showNewRecordEditor
             )
-            .appNavigationBar()
+            // 記録一覧のバーの見た目は、検索欄とつなげて見せるため、RecordListView が決める
             .recordDetailDestination(navigation: navigation, dataManager: dataManager)
         }
         .recordEditor(navigation: navigation, dataManager: dataManager)

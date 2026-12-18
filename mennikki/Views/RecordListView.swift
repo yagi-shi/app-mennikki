@@ -6,9 +6,10 @@
 import SwiftUI
 
 /// 記録一覧画面
-/// - ナビゲーションバー: タイトル、種類と都道府県のフィルターのボタン、その下に店名の検索欄（標準の検索）
+/// - 上部: 店名の検索欄
 /// - 中央: 記録のカードの一覧か、記録がないときの表示
 /// - 右下: 新しい記録を追加する＋ボタン
+/// - ナビゲーションバー: 種類と都道府県のフィルターのボタン
 ///
 /// 記録の取り出しと絞り込みは RecordListViewModel が受け持つ。この画面は、表示だけを行う。
 /// 詳細画面へ進むことと、新規記録の画面を開くことは、この画面を入れている RecordTabsView が受け持つ
@@ -22,9 +23,11 @@ struct RecordListView: View {
 
     /// 検索欄に入っている文字。絞り込みに使う文字（ViewModel の filter.searchText）は、打ち終わってから変わる
     @State private var searchFieldText = ""
-    /// 検索中かどうか。検索を終えるボタン（iOS 18 は「キャンセル」、iOS 26 は欄の右の ×）を押すと false になる
-    @State private var isSearching = false
     @FocusState private var isSearchFieldFocused: Bool
+    /// 検索欄の高さ。「検索を終了」の丸を、検索欄と同じ高さにするのに使う
+    @State private var searchFieldHeight: CGFloat = Layout.searchFieldMinHeight
+    /// 「検索を終了」の × の大きさ。移行前の UIKit の画面と同じく、検索欄の文字と一緒に大きくする
+    @ScaledMetric(relativeTo: .callout) private var searchCancelIconSize = Layout.searchCancelIconSize
 
     /// フィルターのボタンを押したときに出す選択肢
     @State private var ramenTypeOptions: [RamenType] = []
@@ -34,21 +37,25 @@ struct RecordListView: View {
     /// 選択肢がないときに、そのことを知らせる
     @State private var isShowingNoRamenTypeAlert = false
     @State private var isShowingNoPrefectureAlert = false
+    @Environment(\.displayScale) private var displayScale
 
     var body: some View {
-        ZStack {
-            if !viewModel.records.isEmpty {
-                RecordGridView(
-                    viewModel: viewModel,
-                    bottomPadding: Layout.gridBottomPadding,
-                    onSelect: { record in
-                        closeKeyboard()
-                        onSelectRecord(record)
-                    }
-                )
+        VStack(spacing: 0) {
+            searchBar
+            ZStack {
+                if !viewModel.records.isEmpty {
+                    RecordGridView(
+                        viewModel: viewModel,
+                        bottomPadding: Layout.gridBottomPadding,
+                        onSelect: { record in
+                            closeKeyboard()
+                            onSelectRecord(record)
+                        }
+                    )
+                }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.appBackground)
         .overlay {
             if viewModel.records.isEmpty {
@@ -62,17 +69,11 @@ struct RecordListView: View {
         .ignoresSafeArea(.keyboard)
         .navigationTitle("記録")
         .navigationBarTitleDisplayMode(.inline)
+        // 検索欄とつなげて見せるため、ナビゲーションバーの背景と下の線を出さない。
+        // バーの後ろには、検索欄の白い背景が伸びるので、バーは白く見える
+        .toolbarBackground(.hidden, for: .navigationBar)
         .toolbar { filterButtons }
-        .searchable(
-            text: $searchFieldText,
-            isPresented: $isSearching,
-            placement: .navigationBarDrawer(displayMode: .always),
-            prompt: "店名で検索"
-        )
-        // 検索中も、タイトルとフィルターのボタンを隠さない（既定では隠れて、検索しながら絞り込めなくなる）
-        .searchPresentationToolbarBehavior(.avoidHidingContent)
-        .searchFocused($isSearchFieldFocused)
-        // ほかのタブへ移るときに、キーボードを閉じる（検索の文字は残す）
+        // ほかの画面やタブへ移るときに、キーボードを閉じる（検索の文字は残す）
         .onDisappear { closeKeyboard() }
         .alert("ラーメンの種類でフィルター", isPresented: $isShowingNoRamenTypeAlert) {
             Button("OK") {}
@@ -87,15 +88,129 @@ struct RecordListView: View {
         .onChange(of: searchFieldText) { _, searchText in
             viewModel.setSearchTextAfterTyping(searchText)
         }
-        .onChange(of: isSearching) { _, isStillSearching in
-            // 検索を終えるボタンで終えたときは、打ち終わるのを待たずに、すぐに店名の検索を外す
-            if !isStillSearching {
-                viewModel.endSearch()
-            }
-        }
     }
 
     // MARK: - 検索欄
+
+    /// 入力を始めると出て、文字が残っている間は出たままにする
+    private var isSearchCancelButtonVisible: Bool {
+        isSearchFieldFocused || !searchFieldText.isEmpty
+    }
+
+    private var searchBar: some View {
+        HStack(spacing: Layout.searchFieldToCancelSpacing - Layout.searchCancelHitPadding) {
+            searchField
+            if isSearchCancelButtonVisible {
+                searchCancelButton
+                    .transition(.opacity)
+            }
+        }
+        .padding(.leading, Layout.searchBarHorizontalPadding)
+        .padding(
+            .trailing,
+            isSearchCancelButtonVisible
+                ? Layout.searchBarHorizontalPadding - Layout.searchCancelHitPadding
+                : Layout.searchBarHorizontalPadding
+        )
+        .padding(.vertical, Layout.searchBarVerticalPadding)
+        .background(Color.white)
+        .overlay(alignment: .bottom) {
+            // ナビゲーションバーとつなげて見せるため、バーの下の線の代わりに、検索欄の下に線を引く
+            Rectangle()
+                .fill(Color.appBorder)
+                .frame(height: 1 / displayScale)
+        }
+        .animation(.easeInOut(duration: Layout.searchCancelAnimationDuration), value: isSearchCancelButtonVisible)
+    }
+
+    private var searchField: some View {
+        HStack(spacing: 0) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: Layout.searchIconSize))
+                .foregroundStyle(Color.appSecondaryText)
+                .frame(width: Layout.searchIconWidth)
+                .padding(.leading, Layout.searchIconLeadingPadding)
+                // 移行前の UIKit の画面と同じく、虫めがねの右端と文字の始まりを少し重ねる
+                .frame(width: Layout.searchIconAreaWidth, alignment: .leading)
+                .accessibilityHidden(true)
+            TextField("店名で検索", text: $searchFieldText)
+                .font(.appSearchField)
+                .tint(Color.appPrimary)
+                .focused($isSearchFieldFocused)
+                .submitLabel(.search)
+                .accessibilityLabel("店名で検索")
+            if isSearchFieldFocused && !searchFieldText.isEmpty {
+                searchClearButton
+            }
+        }
+        .padding(.vertical, Layout.searchFieldVerticalPadding)
+        .frame(minHeight: Layout.searchFieldMinHeight)
+        .background(Color.appSearchFieldBackground, in: RoundedRectangle(cornerRadius: Layout.searchFieldCornerRadius))
+        .onGeometryChange(for: CGFloat.self) { proxy in
+            proxy.size.height
+        } action: { height in
+            searchFieldHeight = height
+        }
+    }
+
+    /// 入力中に、欄の中に出す消去ボタン。押すと文字だけを消し、入力は続ける
+    private var searchClearButton: some View {
+        Button {
+            clearSearchFieldText()
+        } label: {
+            Image(systemName: "xmark.circle.fill")
+                .font(.system(size: Layout.searchClearIconSize))
+                // iOS の標準の消去ボタンと同じ色（UIKit の tertiaryLabel と同じ値）
+                .foregroundStyle(.tertiary)
+                .padding(.horizontal, Layout.searchClearHorizontalPadding)
+                .padding(.vertical, Layout.searchClearVerticalHitPadding)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        // 押せる範囲を広げた分で、検索欄が高くならないようにする
+        .padding(.vertical, -Layout.searchClearVerticalHitPadding)
+        .accessibilityLabel("テキストを消去")
+    }
+
+    /// 欄の文字を消す。入力は続ける
+    // HACK: 一度に空にすると、文字は空になっても、欄の表示だけが残ることがある（英字でも、確定した日本語でも起きる）。
+    // TextField の不具合で、iOS 17 ごろから報告がある（https://developer.apple.com/forums/thread/776161 ）。
+    // 1 文字消してから、次の順番で残りを消すと、表示も消える。
+    // 標準の検索（.searchable）なら要らないが、iOS 26 で検索を終える × がアプリの色にならないので、使わない（#93 で決めた）
+    private func clearSearchFieldText() {
+        guard !searchFieldText.isEmpty else { return }
+
+        searchFieldText.removeLast()
+        DispatchQueue.main.async {
+            searchFieldText = ""
+        }
+    }
+
+    /// 検索を終了するボタン。欄の中の消去ボタン（塗りつぶしの丸に ×）と見分けられるよう、
+    /// 丸い背景に × の記号を、押せるものの色で出す。押せる範囲は丸より広くする（標準の文字サイズで 44pt）
+    private var searchCancelButton: some View {
+        Button {
+            endSearch()
+        } label: {
+            Image(systemName: "xmark")
+                .font(.system(size: searchCancelIconSize, weight: .semibold))
+                .foregroundStyle(Color.appPrimary)
+                .frame(width: searchFieldHeight, height: searchFieldHeight)
+                .background(Color.appSearchFieldBackground, in: Circle())
+                .padding(Layout.searchCancelHitPadding)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        // 押せる範囲を広げた分で、検索バーが高くならないようにする
+        .padding(.vertical, -Layout.searchCancelHitPadding)
+        .accessibilityLabel("検索を終了")
+    }
+
+    private func endSearch() {
+        searchFieldText = ""
+        closeKeyboard()
+        viewModel.endSearch()
+    }
 
     /// キーボードを閉じる。検索の文字は残す
     private func closeKeyboard() {
@@ -224,7 +339,31 @@ struct RecordListView: View {
 
     private enum Layout {
         // SF Symbols のアイコンの大きさ。移行前の UIKit の画面と同じく、「テキストサイズ」の設定では変えない
+        // （「検索を終了」の × だけは、移行前の UIKit の画面と同じく、検索欄の文字と一緒に大きくする）
+        static let searchIconSize: CGFloat = 17
+        static let searchClearIconSize: CGFloat = 17
+        static let searchCancelIconSize: CGFloat = 16
         static let addIconSize: CGFloat = 22
+
+        static let searchBarHorizontalPadding: CGFloat = 16
+        static let searchBarVerticalPadding: CGFloat = 8
+        /// 検索欄のいちばん低い高さ（文字が大きいときは、文字に合わせて高くする）
+        static let searchFieldMinHeight: CGFloat = 36
+        /// 検索欄の、文字の上下の余白。SwiftUI の入力欄は、UIKit の文字の行の高さより少し高いので、その分だけ減らしている
+        static let searchFieldVerticalPadding: CGFloat = 7
+        static let searchFieldCornerRadius: CGFloat = 10
+        /// 検索欄の左の、虫めがねを置く幅（文字はこの右から始まる）
+        static let searchIconAreaWidth: CGFloat = 36
+        static let searchIconWidth: CGFloat = 28
+        static let searchIconLeadingPadding: CGFloat = 10
+        static let searchClearHorizontalPadding: CGFloat = 8
+        /// 消去ボタンの、×の上下の押せる範囲
+        static let searchClearVerticalHitPadding: CGFloat = 8
+        /// 検索欄と「検索を終了」の丸の間
+        static let searchFieldToCancelSpacing: CGFloat = 8
+        /// 「検索を終了」の、丸の外側の押せる範囲
+        static let searchCancelHitPadding: CGFloat = 4
+        static let searchCancelAnimationDuration: TimeInterval = 0.25
 
         static let addButtonSize: CGFloat = 56
         static let addButtonMargin: CGFloat = 20

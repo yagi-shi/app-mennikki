@@ -36,6 +36,11 @@ extension Font {
         rounded(.callout, weight: .bold)
     }
 
+    /// 記録一覧の検索欄
+    static var appSearchField: Font {
+        rounded(.callout, weight: .regular)
+    }
+
     /// 店舗名（一覧のカード）
     static var appStoreName: Font {
         rounded(.subheadline, weight: .bold)

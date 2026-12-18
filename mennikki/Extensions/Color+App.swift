@@ -30,6 +30,8 @@ extension Color {
     static let appPrimaryShadow = Color(red: 180/255, green: 40/255, blue: 40/255)
     /// 一覧のカードの、塗りつぶさない星の色
     static let appCardEmptyStar = Color(red: 220/255, green: 220/255, blue: 220/255)
+    /// 記録一覧の検索欄と、その右の「検索を終了」の丸の背景の色
+    static let appSearchFieldBackground = Color(white: 0.95)
 
     // MARK: - Ramen Type Colors
 
