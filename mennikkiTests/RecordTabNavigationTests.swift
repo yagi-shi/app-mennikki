@@ -9,7 +9,7 @@ import CoreData
 @testable import mennikki
 
 /// RecordTabNavigation のテスト。カードやボタンをすばやく 2 回押しても、画面を 1 つだけ開くことと、
-/// 登録・編集画面を閉じたあとにすること（詳細画面の読み直し、ストア評価）を確かめる。
+/// 登録・編集画面を閉じるときにすること（詳細画面の読み直し、ストア評価）を確かめる。
 /// 記録はインメモリのストアに作り、端末上の実データには書き込まない
 @MainActor
 struct RecordTabNavigationTests {
@@ -106,7 +106,7 @@ struct RecordTabNavigationTests {
         #expect(navigation.editor == .edit(record))
     }
 
-    // MARK: - 登録・編集画面を閉じたあと
+    // MARK: - 登録・編集画面を閉じるとき
 
     @Test("保存して閉じるときに、ストア評価を頼むと決まっていたら、閉じ終わったあとに頼む")
     func closingAfterSavingWithReviewRequestRequestsReview() {
@@ -114,7 +114,6 @@ struct RecordTabNavigationTests {
         navigation.showNewRecordEditor()
 
         navigation.closeEditorAfterSaving(requestingReview: true)
-        navigation.editorDidClose()
 
         #expect(navigation.editor == nil)
         #expect(navigation.takeReviewRequest())
@@ -126,7 +125,6 @@ struct RecordTabNavigationTests {
         navigation.showNewRecordEditor()
 
         navigation.closeEditorAfterSaving(requestingReview: false)
-        navigation.editorDidClose()
 
         #expect(navigation.editor == nil)
         #expect(navigation.takeReviewRequest() == false)
@@ -137,28 +135,25 @@ struct RecordTabNavigationTests {
         let navigation = RecordTabNavigation()
         navigation.showNewRecordEditor()
         navigation.closeEditorAfterSaving(requestingReview: true)
-        navigation.editorDidClose()
         #expect(navigation.takeReviewRequest())
 
         navigation.showNewRecordEditor()
         navigation.closeEditor()
-        navigation.editorDidClose()
 
         #expect(navigation.takeReviewRequest() == false)
     }
 
-    @Test("登録・編集画面が閉じ終わるたびに、閉じた回数が増える（詳細画面が、変わった内容を読み直すため）")
-    func editorDidCloseCountsClosings() {
+    @Test("登録・編集画面を閉じ始めるたびに、閉じ始めた回数が増える（詳細画面が、編集画面が下へ動き始める前に、変わった内容を読み直すため）")
+    func closingEditorCountsClosings() {
         let navigation = RecordTabNavigation()
 
         navigation.showNewRecordEditor()
         navigation.closeEditor()
-        navigation.editorDidClose()
+        #expect(navigation.editorClosingCount == 1)
+
         navigation.showNewRecordEditor()
         navigation.closeEditorAfterSaving(requestingReview: false)
-        navigation.editorDidClose()
-
-        #expect(navigation.editorCloseCount == 2)
+        #expect(navigation.editorClosingCount == 2)
     }
 
     // MARK: - Helper Methods
