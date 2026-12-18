@@ -31,6 +31,7 @@ struct ColorAppTests {
             ("appSuccessShadow", .appSuccessShadow, "#328C00"),
             ("appPrimaryShadow", .appPrimaryShadow, "#B42828"),
             ("appCardEmptyStar", .appCardEmptyStar, "#DCDCDC"),
+            ("appSearchFieldBackground", .appSearchFieldBackground, "#F2F2F2"),
         ]
 
         for expected in expectedColors {
