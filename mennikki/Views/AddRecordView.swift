@@ -9,7 +9,7 @@ import PhotosUI
 /// 新規記録・編集画面
 ///
 /// 入力の値、入力の検証、保存は AddRecordViewModel が受け持つ。この画面は、表示と入力の受け渡し、写真の読み込みを行う。
-/// 画面を閉じることと、閉じたあとにストア評価を頼むことは、#27 の移行中は、この画面を入れている AddRecordViewController が受け持つ
+/// 画面を閉じることと、閉じたあとにストア評価を頼むことは、この画面を開く RecordTabsView が受け持つ
 struct AddRecordView: View {
 
     @Bindable var viewModel: AddRecordViewModel
@@ -70,7 +70,8 @@ struct AddRecordView: View {
                     Button(action: onCancel) {
                         Image(systemName: "xmark")
                     }
-                    .barButtonColorLikeUIKit()
+                    // iOS 26 のバーのボタンは、アクセントカラーでは色が付かず黒になるので、ここで色を決める
+                    .tint(Color.appPrimary)
                     // 保存している間に閉じると、閉じたあとに保存されてしまうので、押せなくする
                     .disabled(isSaving)
                     .accessibilityLabel("閉じる")
@@ -114,7 +115,7 @@ struct AddRecordView: View {
             }
         }
         .scrollIndicators(.hidden)
-        // 今の UIKit の画面と同じく、スクロールしてもキーボードを閉じない
+        // 移行前の UIKit の画面と同じく、スクロールしてもキーボードを閉じない
         .scrollDismissesKeyboard(.never)
         // 画面の下の保存ボタンに、最後の欄が隠れないようにする
         .contentMargins(.bottom, Layout.saveButtonAreaHeight, for: .scrollContent)
@@ -160,7 +161,7 @@ struct AddRecordView: View {
 
     private var ramenTypeChips: some View {
         ScrollView(.horizontal) {
-            // 今の UIKit の画面と同じく、どのボタンも、いちばん長い名前のボタンと同じ幅にする
+            // 移行前の UIKit の画面と同じく、どのボタンも、いちばん長い名前のボタンと同じ幅にする
             EqualWidthHStack(spacing: Layout.chipSpacing) {
                 ForEach(RamenType.allCases, id: \.self) { ramenType in
                     ramenTypeChip(ramenType)
@@ -191,7 +192,7 @@ struct AddRecordView: View {
                 .overlay {
                     Capsule().strokeBorder(isSelected ? color : Color.clear, lineWidth: Layout.borderWidth)
                 }
-                // 色は、今の UIKit の画面と同じく、すぐに変える（大きさだけを動かす）
+                // 色は、移行前の UIKit の画面と同じく、すぐに変える（大きさだけを動かす）
                 .animation(nil, value: isSelected)
         }
         .buttonStyle(.plain)
@@ -357,7 +358,7 @@ struct AddRecordView: View {
         .accessibilityLabel("保存")
         .padding(.horizontal, Layout.formPadding)
         .padding(.bottom, Layout.saveButtonBottomPadding)
-        // 今の UIKit の画面と同じく、キーボードが出ても、ボタンをキーボードの上に持ち上げない
+        // 移行前の UIKit の画面と同じく、キーボードが出ても、ボタンをキーボードの上に持ち上げない
         .ignoresSafeArea(.keyboard)
     }
 
@@ -488,9 +489,9 @@ struct AddRecordView: View {
     }
 
     fileprivate enum Layout {
-        // SF Symbols のアイコンの大きさ。今の UIKit の画面と同じく、「テキストサイズ」の設定では変えない
+        // SF Symbols のアイコンの大きさ。移行前の UIKit の画面と同じく、「テキストサイズ」の設定では変えない
         static let cameraIconSize: CGFloat = 40
-        /// チェックの印の大きさ。今の UIKit の画面の、100pt 四方の印に合わせる
+        /// チェックの印の大きさ。移行前の UIKit の画面の、100pt 四方の印に合わせる
         static let checkmarkSize: CGFloat = 85
 
         static let formPadding: CGFloat = 16
@@ -520,7 +521,7 @@ struct AddRecordView: View {
         static let starRowHeight: CGFloat = 50
 
         static let commentMinHeight: CGFloat = 100
-        // コメントの欄の、文字のまわりの余白。TextEditor の中の余白と合わせて、今の UIKit の画面と同じにする
+        // コメントの欄の、文字のまわりの余白。TextEditor の中の余白と合わせて、移行前の UIKit の画面と同じにする
         static let commentHorizontalPadding: CGFloat = 12
         static let commentVerticalPadding: CGFloat = 4
 
@@ -589,18 +590,6 @@ private struct EqualWidthHStack: Layout {
 
 private extension View {
 
-    /// ナビゲーションバーのボタンの色を、今の UIKit の画面と同じにする。
-    /// UIKit の画面では、バーのボタンの色を appPrimary にしている（applyAppStyle）。
-    /// iOS 26 からは、UIKit のバーのボタンがこの色を使わずに黒で出るので、iOS 26 より前だけ色を付ける
-    @ViewBuilder
-    func barButtonColorLikeUIKit() -> some View {
-        if #available(iOS 26, *) {
-            self
-        } else {
-            tint(Color.appPrimary)
-        }
-    }
-
     /// 入力の欄の見た目（白い背景、角丸、枠）
     func inputFieldBackground(borderColor: Color) -> some View {
         let shape = RoundedRectangle(cornerRadius: AddRecordView.Layout.fieldCornerRadius)
@@ -610,7 +599,7 @@ private extension View {
             }
     }
 
-    /// 押したときに、キーボードを閉じる。今の UIKit の画面と同じく、入力の欄の外を押したら閉じるため。
+    /// 押したときに、キーボードを閉じる。移行前の UIKit の画面と同じく、入力の欄の外を押したら閉じるため。
     /// カレンダー（DatePicker）には付けない。カレンダーの日付を押せなくなることがあるため
     func closesKeyboardOnTap<Field: Hashable>(_ focusedField: FocusState<Field?>.Binding) -> some View {
         simultaneousGesture(TapGesture().onEnded {

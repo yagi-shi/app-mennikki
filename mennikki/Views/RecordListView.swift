@@ -12,7 +12,7 @@ import SwiftUI
 /// - ナビゲーションバー: 種類と都道府県のフィルターのボタン
 ///
 /// 記録の取り出しと絞り込みは RecordListViewModel が受け持つ。この画面は、表示だけを行う。
-/// 詳細画面へ進むことと、新規記録の画面を開くことは、#27 の移行中は、この画面を入れている RecordListViewController が受け持つ
+/// 詳細画面へ進むことと、新規記録の画面を開くことは、この画面を入れている RecordTabsView が受け持つ
 struct RecordListView: View {
 
     let viewModel: RecordListViewModel
@@ -26,7 +26,7 @@ struct RecordListView: View {
     @FocusState private var isSearchFieldFocused: Bool
     /// 検索欄の高さ。「検索を終了」の丸を、検索欄と同じ高さにするのに使う
     @State private var searchFieldHeight: CGFloat = Layout.searchFieldMinHeight
-    /// 「検索を終了」の × の大きさ。今の UIKit の画面と同じく、検索欄の文字と一緒に大きくする
+    /// 「検索を終了」の × の大きさ。移行前の UIKit の画面と同じく、検索欄の文字と一緒に大きくする
     @ScaledMetric(relativeTo: .callout) private var searchCancelIconSize = Layout.searchCancelIconSize
 
     /// フィルターのボタンを押したときに出す選択肢
@@ -47,7 +47,10 @@ struct RecordListView: View {
                     RecordGridView(
                         viewModel: viewModel,
                         bottomPadding: Layout.gridBottomPadding,
-                        onSelect: onSelectRecord
+                        onSelect: { record in
+                            closeKeyboard()
+                            onSelectRecord(record)
+                        }
                     )
                 }
             }
@@ -62,10 +65,16 @@ struct RecordListView: View {
         .overlay(alignment: .bottomTrailing) {
             addButton
         }
-        // 今の UIKit の画面と同じく、キーボードが出ても、一覧と＋ボタンを動かさない
+        // キーボードが出ても、一覧と＋ボタンを動かさない
         .ignoresSafeArea(.keyboard)
         .navigationTitle("記録")
+        .navigationBarTitleDisplayMode(.inline)
+        // 検索バーとつなげて見せるため、ナビゲーションバーの背景と下の線を出さない。
+        // バーの後ろには、検索バーの白い背景が伸びるので、バーは白く見える
+        .toolbarBackground(.hidden, for: .navigationBar)
         .toolbar { filterButtons }
+        // ほかの画面やタブへ移るときに、キーボードを閉じる（検索の文字は残す）
+        .onDisappear { closeKeyboard() }
         .alert("ラーメンの種類でフィルター", isPresented: $isShowingNoRamenTypeAlert) {
             Button("OK") {}
         } message: {
@@ -106,7 +115,7 @@ struct RecordListView: View {
         .padding(.vertical, Layout.searchBarVerticalPadding)
         .background(Color.white)
         .overlay(alignment: .bottom) {
-            // ナビゲーションバーとつなげて見せるため、バーの下の線の代わりに、検索欄の下に線を引く
+            // ナビゲーションバーとつなげて見せるため、バーの下の線の代わりに、検索バーの下に線を引く
             Rectangle()
                 .fill(Color.appBorder)
                 .frame(height: 1 / displayScale)
@@ -121,7 +130,7 @@ struct RecordListView: View {
                 .foregroundStyle(Color.appSecondaryText)
                 .frame(width: Layout.searchIconWidth)
                 .padding(.leading, Layout.searchIconLeadingPadding)
-                // 今の UIKit の画面と同じく、虫めがねの右端と文字の始まりを少し重ねる
+                // 移行前の UIKit の画面と同じく、虫めがねの右端と文字の始まりを少し重ねる
                 .frame(width: Layout.searchIconAreaWidth, alignment: .leading)
                 .accessibilityHidden(true)
             TextField("店名で検索", text: $searchFieldText)
@@ -151,8 +160,9 @@ struct RecordListView: View {
         } label: {
             Image(systemName: "xmark.circle.fill")
                 .font(.system(size: Layout.searchClearIconSize))
-                // iOS の標準の消去ボタンと同じ色
-                .foregroundStyle(Color(uiColor: .tertiaryLabel))
+                // iOS の標準の消去ボタンと同じ色（UIKit の tertiaryLabel と同じ値）。
+                // 外側で決めた文字の色に対する段階なので、外側で文字の色を決めると、この色も変わる
+                .foregroundStyle(.tertiary)
                 .padding(.horizontal, Layout.searchClearHorizontalPadding)
                 .padding(.vertical, Layout.searchClearVerticalHitPadding)
                 .contentShape(Rectangle())
@@ -166,7 +176,8 @@ struct RecordListView: View {
     /// 欄の文字を消す。入力は続ける
     // HACK: 一度に空にすると、文字は空になっても、欄の表示だけが残ることがある（英字でも、確定した日本語でも起きる）。
     // TextField の不具合で、iOS 17 ごろから報告がある（https://developer.apple.com/forums/thread/776161 ）。
-    // 1 文字消してから、次の順番で残りを消すと、表示も消える。5 つ目の子 issue で標準の検索（.searchable）にしたら、要らなくなる
+    // 1 文字消してから、次の順番で残りを消すと、表示も消える。
+    // 標準の検索（.searchable）なら要らないが、iOS 26 で検索を終える × がアプリの色にならないので、使わない（#93 で決めた）
     private func clearSearchFieldText() {
         guard !searchFieldText.isEmpty else { return }
 
@@ -198,14 +209,20 @@ struct RecordListView: View {
 
     private func endSearch() {
         searchFieldText = ""
-        isSearchFieldFocused = false
+        closeKeyboard()
         viewModel.endSearch()
+    }
+
+    /// キーボードを閉じる。検索の文字は残す
+    private func closeKeyboard() {
+        isSearchFieldFocused = false
     }
 
     // MARK: - ＋ボタン
 
     private var addButton: some View {
         Button {
+            closeKeyboard()
             onAdd()
         } label: {
             Image(systemName: "plus")
@@ -322,8 +339,8 @@ struct RecordListView: View {
     }
 
     private enum Layout {
-        // SF Symbols のアイコンの大きさ。今の UIKit の画面と同じく、「テキストサイズ」の設定では変えない
-        // （「検索を終了」の × だけは、今の UIKit の画面と同じく、検索欄の文字と一緒に大きくする）
+        // SF Symbols のアイコンの大きさ。移行前の UIKit の画面と同じく、「テキストサイズ」の設定では変えない
+        // （「検索を終了」の × だけは、移行前の UIKit の画面と同じく、検索欄の文字と一緒に大きくする）
         static let searchIconSize: CGFloat = 17
         static let searchClearIconSize: CGFloat = 17
         static let searchCancelIconSize: CGFloat = 16

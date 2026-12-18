@@ -4,18 +4,18 @@
 
 ラーメンの食事履歴をシンプルに記録・管理できるiOSアプリ。明るく親しみやすいポップなデザインで、記録の追加・閲覧・検索・お気に入り管理が可能。
 
-**プラットフォーム:** iOS 17.0+
+**プラットフォーム:** iOS 18.0+
 **開発言語:** Swift
-**UI:** SwiftUI（#27 で UIKit から画面ごとに移行中。コードベース、Storyboard不使用）
+**UI:** SwiftUI（#27 で UIKit から移行した。Storyboard は起動画面だけで使う）
 **データ永続化:** Core Data（ローカルのみ）
 
 ---
 
 ## 技術スタック
 
-- **UI構築**: SwiftUI（#27 で UIKit から画面ごとに移行中。移行していない画面は UIKit のプログラマティックな実装。Storyboard/XIB不使用）
+- **UI構築**: SwiftUI（アプリの入口も SwiftUI の `App`。Storyboard/XIB は起動画面だけで使う）
 - **データ永続化**: Core Data
-- **レイアウト**: SwiftUI のスタック（VStack、HStack など）。UIKit の画面は Auto Layout（NSLayoutAnchor）
+- **レイアウト**: SwiftUI のスタック（VStack、HStack など）
 - **画像選択**: PhotosPicker（SwiftUI）
 - **アーキテクチャ**: MVVM（ViewModel は Observation の `@Observable`）
 - **デザインシステム**: カラフル、丸みのあるポップなUI
@@ -28,31 +28,18 @@
 
 #### Storyboard/XIB不使用
 - **全てのUIをコードで構築する**
-- 初期設定でMain.storyboardを削除し、Info.plistとSceneDelegateを適切に設定
-- UIViewControllerのライフサイクルメソッド内でUIを生成（UIKit の画面）
+- アプリの入口は SwiftUI の `App`（`MennikkiApp`）。Main.storyboard と SceneDelegate は使わない
+- 例外として、起動画面（`LaunchScreen.storyboard`）は、iOS の仕組み上 Storyboard で作る
 
 #### SwiftUI の画面
-- 新しく作る画面と、#27 で移行した画面は、SwiftUI で作る
-- #27 の移行中は、UIKit の画面（`SceneDelegate` を含む）から SwiftUI の画面を出すときに、`UIHostingController` に入れる
+- 画面は SwiftUI で作る
 - 画面の View は、表示と画面の移動だけを受け持つ。記録の読み書きや、画面に出す値の組み立ては、ViewModel やモデルの型に置く
+- 画面の移動の状態（今どの画面を開いているか）は、View の外の型（`RecordTabNavigation`）に置き、テストする
 - 余白や大きさの数値は、View の中の定数（例: `private enum Layout`）にまとめ、マジックナンバーを避ける
-
-#### ViewControllerの使用方針（UIKit の画面）
-- **UIKit の全ての画面でUIViewControllerを使用する**
-- UITableViewController、UICollectionViewControllerは使用しない
-- UITableView、UICollectionViewは必要に応じてUIViewControllerに配置
-- これにより将来的な機能拡張に柔軟に対応できる
-- ViewController は、表示と画面の移動だけを受け持つ。記録の読み書きや、画面に出す値の組み立ては ViewModel に置く
-
-#### Auto Layout（UIKit の画面）
-- `translatesAutoresizingMaskIntoConstraints = false` を設定
-- **NSLayoutAnchor** を使用した制約設定を推奨
-- 複雑なレイアウトには **UIStackView** を活用
-- マジックナンバーを避け、定数を使用
 
 ### 2. Core Data
 
-- Core DataスタックはAppDelegateまたはSceneDelegateで初期化
+- Core Dataスタックは `CoreDataManager`（シングルトン）が持ち、アプリの入口（`MennikkiApp`）で使い始める
 - **NSPersistentContainer** を使用
 - バックグラウンドコンテキストでのデータ操作を考慮
 - 一覧の記録は、ViewModel が **NSFetchedResultsController** で取り出す（`RecordListViewModel`）
@@ -63,11 +50,12 @@
 
 - **カラー、フォント、スタイルは定義済みのデザインシステムを使用**
 - 詳細は `docs/10_design/04_デザインガイドライン.md` を参照
-- SwiftUI の画面では `Color+App.swift`、`Font+App.swift`（Color、Font の extension）の定義を使う。UIKit の画面では `UIColor+App.swift`、`UIFont+App.swift`（UIColor、UIFont の extension）の定義を使う
-- UIKit の定義にもある色は、SwiftUI の定義でも同じ名前・同じ値にする（`Color+AppTests` で確かめる）。UIKit の定義は、#27 で UIKit の画面がなくなったときに消す
-- フォントは定義を使い、その場でサイズを書かない（`Font.system(size:)`、`UIFont.rounded(ofSize:weight:)`、`UIFont.systemFont(ofSize:)` を画面のコードで直接使わない）。新しい用途のフォントが必要なときは、先に定義を追加する
-- フォントの定義は、iOS の標準の文字サイズの段階（テキストスタイル）から作り（SwiftUI は `Font.rounded(_:weight:)`、UIKit は `UIFont.rounded(_:weight:)`）、独自のサイズは作らない（例外はタブバーのみ）。SwiftUI のフォントの定義は、画面で使うものから足す
-- 例外として、SF Symbols のアイコンの大きさは、文字ではないのでフォントの定義を使わない。SwiftUI の画面では、View の定数（例: `private enum Layout`）に書いた大きさで `.font(.system(size:weight:))` を使う。`.resizable()` で引き伸ばさない。アイコンの大きさは、UIKit の画面と同じく、「テキストサイズ」の設定では変えない（ただし、記録一覧の「検索を終了」の × は、UIKit の画面で検索欄の文字と一緒に大きくしていたので、`@ScaledMetric` で同じく大きくする）。#27 のあとに、アイコンも文字と一緒に大きくする形に変え、この例外をなくす（README の TODO）
+- `Color+App.swift`、`Font+App.swift`（Color、Font の extension）の定義を使う
+- 色の値は、デザインガイドラインの表と同じにする（`Color+AppTests` で確かめる）
+- アプリのアクセントカラー（アセットカタログの `AccentColor`）は、appPrimary と同じ色にする（`Color+AppTests` で確かめる）。画面全体（タブなど）に `.tint` を付けない（iOS 26 で、アラートや選択肢のボタンまで色が移るため）。iOS 26 のバーのボタンは、アクセントカラーでは色が付かないので、色を付けるボタンには、ボタンごとに `.tint` を付ける
+- フォントは定義を使い、その場でサイズを書かない（`Font.system(size:)` を画面のコードで直接使わない）。新しい用途のフォントが必要なときは、先に定義を追加する
+- フォントの定義は、iOS の標準の文字サイズの段階（テキストスタイル）から `Font.rounded(_:weight:)` で作り、独自のサイズは作らない。ナビゲーションバーとタブバーの文字は、標準の書体のまま使う（#27 で決めた）
+- 例外として、SF Symbols のアイコンの大きさは、文字ではないのでフォントの定義を使わない。View の定数（例: `private enum Layout`）に書いた大きさで `.font(.system(size:weight:))` を使う。`.resizable()` で引き伸ばさない。アイコンの大きさは、移行前の UIKit の画面と同じく、「テキストサイズ」の設定では変えない（ただし、記録一覧の「検索を終了」の × は、移行前の UIKit の画面で検索欄の文字と一緒に大きくしていたので、`@ScaledMetric` で同じく大きくする）。今後、アイコンも文字と一緒に大きくする形に変え、この例外をなくす（README の TODO）
 - 再利用可能なコンポーネントを作成（ボタン、カード、タグなど）
 
 ### 4. データ管理
@@ -102,16 +90,13 @@
 ```
 mennikki/
 ├── Models/              # Core Dataモデル、Enum定義（RamenType, Prefecture, RootScreen）、詳細画面のヘッダーの高さ（RecordDetailHeader）、保存する写真の縮小と変換（RecordPhotoEncoder）、一覧のカードに出す値（RecordCardContent）とサムネイル（RecordThumbnail）
-├── Views/               # SwiftUI の画面（StoreLoadErrorView, RecordListView, FavoriteListView, RecordDetailView, AddRecordView）と部品（RecordGridView, RecordCardView, RecordListEmptyStateView, StarRatingInputView, PushDownButtonStyle）
-├── ViewModels/          # 画面ごとのViewModel（RecordListViewModel, RecordDetailViewModel, AddRecordViewModel）
-├── ViewControllers/     # SwiftUI の画面を、UIKit のタブとナビゲーションの中で出すための入れ物（#27 の移行中のつなぎ）
-│   ├── RecordListViewController.swift       # 記録一覧（SwiftUI の RecordListView を入れる）
-│   ├── FavoriteListViewController.swift     # お気に入り一覧（SwiftUI の FavoriteListView を入れる）
-│   ├── RecordDetailViewController.swift     # 記録詳細（SwiftUI の RecordDetailView を入れる）
-│   └── AddRecordViewController.swift        # 新規作成・編集（SwiftUI の AddRecordView を入れる）
+├── MennikkiApp.swift    # アプリの入口（SwiftUI の App）。データを開けたかで、タブの画面か知らせる画面を出す
+├── Views/               # SwiftUI の画面（RecordTabsView, StoreLoadErrorView, RecordListView, FavoriteListView, RecordDetailView, AddRecordView）と部品（RecordGridView, RecordCardView, RecordListEmptyStateView, StarRatingInputView, PushDownButtonStyle）
+├── ViewModels/          # 画面ごとのViewModel（RecordListViewModel, RecordDetailViewModel, AddRecordViewModel）と、タブの中の画面の移動の状態（RecordTabNavigation）
 ├── Managers/            # CoreDataManager（シングルトン）
-├── Extensions/          # Color, Font（SwiftUI）、UIColor（種類の色は UIView+App.swift）, UIFont, UIImage, UINavigationBar, UITabBar 拡張
-└── Resources/           # Assets、Core Dataモデルファイル
+├── Extensions/          # Color, Font, UIImage 拡張
+├── Assets.xcassets      # 画像と色（アプリのアクセントカラーの AccentColor を含む）
+└── mennikki.xcdatamodeld # Core Data のモデルファイル
 ```
 
 ---
@@ -156,8 +141,8 @@ mennikki/
 ## 開発環境・注意事項
 
 - **Xcode** を使用。`PBXFileSystemSynchronizedRootGroup` によりファイルが自動追加されるため、pbxprojの手動編集は不要
-- **Deployment Target は iOS 17.0**（Swift 5.10 + Xcode 16.2 で `_swift_task_deinitOnExecutor` リンクエラーが発生するため iOS 15 から変更）
-- `UIButton.contentEdgeInsets` / `titleEdgeInsets` / `imageEdgeInsets` は iOS 15 deprecated。`UIButton.Configuration` または `NSString.size(withAttributes:)` で代替
+- **Deployment Target は iOS 18.0**（2026-12-17 に 17.0 から上げた（#96）。タブの書き方（`TabView` の中の `Tab`）が iOS 18 からのため。iOS 18 は iOS 17 と同じ iPhone で動き、テストも iOS 18 と 26 で行っている。17.0 は、Swift 5.10 + Xcode 16.2 で `_swift_task_deinitOnExecutor` リンクエラーが発生したため、iOS 15 から変えたもの）
+- UIKit は、写真の縮小・変換・サムネイルの処理（`UIImage`）だけで使う（#27 で残すと決めた）
 
 ## 開発フロー（必ずこの順で行う）
 1. 作業前に対応するissueを確認する（なければ作る）
@@ -233,7 +218,7 @@ mennikki/
 - Model / ViewModel / ロジック層は、受け入れ条件に対応するテストを先に書いてから実装する
 - テストは Swift Testing（`import Testing`）で書く
 - テストは `mennikkiTests` ターゲットに、`<対象クラス名>Tests.swift` の名前で作る
-- ViewController と SwiftUI の View にロジックを追加しない。UIKit と SwiftUI に依存しない ViewModel（`ViewModels/`）やクラスに切り出してテストする
+- SwiftUI の View にロジックを追加しない。UIKit と SwiftUI に依存しない ViewModel（`ViewModels/`）やクラスに切り出してテストする
 - ViewModel は `CoreDataManager` を外から受け取り、自分では作らない。本番の保存ファイルを 2 か所から開かないため。画面から作るときは引数を省いて `shared` を使い、テストでは `CoreDataManager(inMemory: true)` を渡す
 - UIのみの変更は自動テスト不要（代わりに手動確認項目を挙げる）
 - テストでは `CoreDataManager(inMemory: true)` でインメモリのストアを作って使い、`CoreDataManager.shared` には書き込まない

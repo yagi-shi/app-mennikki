@@ -32,7 +32,7 @@ struct StarRatingInputView: View {
                 .font(.system(size: Layout.starSize))
                 .foregroundStyle(isFilled ? Color.appSuccess : Color.appBorder)
                 .scaleEffect(bouncingStar == star ? Layout.bounceScale : 1)
-                // 今の UIKit の画面と同じく、星を横に均等に並べ、星のまわりを押しても反応するようにする
+                // 移行前の UIKit の画面と同じく、星を横に均等に並べ、星のまわりを押しても反応するようにする
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(Rectangle())
         }
@@ -55,7 +55,7 @@ struct StarRatingInputView: View {
     }
 
     private enum Layout {
-        // SF Symbols のアイコンの大きさ。今の UIKit の画面と同じく、「テキストサイズ」の設定では変えない
+        // SF Symbols のアイコンの大きさ。移行前の UIKit の画面と同じく、「テキストサイズ」の設定では変えない
         static let starSize: CGFloat = 32
 
         static let maxRating = 5
