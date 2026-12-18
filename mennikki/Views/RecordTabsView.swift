@@ -102,7 +102,7 @@ private struct FavoriteListTab: View {
 
 // MARK: - 詳細画面
 
-/// 詳細画面。編集画面を閉じたときと、画面がもう一度出たときに、記録を読み直す。記録が消えていたら、一覧に戻る
+/// 詳細画面。編集画面を閉じ始めたときと、画面がもう一度出たときに、記録を読み直す。記録が消えていたら、一覧に戻る
 private struct RecordDetailScreen: View {
 
     let navigation: RecordTabNavigation
@@ -126,7 +126,7 @@ private struct RecordDetailScreen: View {
         .appNavigationBar()
         // ほかのタブで記録を変えたり消したりしてから、このタブに戻ったときのため
         .onAppear(perform: reloadRecord)
-        .onChange(of: navigation.editorCloseCount, reloadRecord)
+        .onChange(of: navigation.editorClosingCount, reloadRecord)
     }
 
     private func showEditor() {
@@ -155,13 +155,12 @@ private struct RecordEditorPresenter: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .fullScreenCover(item: $navigation.editor, onDismiss: editorDidClose) { editor in
+            .fullScreenCover(item: $navigation.editor, onDismiss: requestReviewIfNeeded) { editor in
                 RecordEditorScreen(editor: editor, navigation: navigation, dataManager: dataManager)
             }
     }
 
-    private func editorDidClose() {
-        navigation.editorDidClose()
+    private func requestReviewIfNeeded() {
         if navigation.takeReviewRequest() {
             requestReview()
         }
