@@ -69,8 +69,8 @@ struct RecordListView: View {
         .ignoresSafeArea(.keyboard)
         .navigationTitle("記録")
         .navigationBarTitleDisplayMode(.inline)
-        // 検索欄とつなげて見せるため、ナビゲーションバーの背景と下の線を出さない。
-        // バーの後ろには、検索欄の白い背景が伸びるので、バーは白く見える
+        // 検索バーとつなげて見せるため、ナビゲーションバーの背景と下の線を出さない。
+        // バーの後ろには、検索バーの白い背景が伸びるので、バーは白く見える
         .toolbarBackground(.hidden, for: .navigationBar)
         .toolbar { filterButtons }
         // ほかの画面やタブへ移るときに、キーボードを閉じる（検索の文字は残す）
@@ -115,7 +115,7 @@ struct RecordListView: View {
         .padding(.vertical, Layout.searchBarVerticalPadding)
         .background(Color.white)
         .overlay(alignment: .bottom) {
-            // ナビゲーションバーとつなげて見せるため、バーの下の線の代わりに、検索欄の下に線を引く
+            // ナビゲーションバーとつなげて見せるため、バーの下の線の代わりに、検索バーの下に線を引く
             Rectangle()
                 .fill(Color.appBorder)
                 .frame(height: 1 / displayScale)
@@ -160,7 +160,8 @@ struct RecordListView: View {
         } label: {
             Image(systemName: "xmark.circle.fill")
                 .font(.system(size: Layout.searchClearIconSize))
-                // iOS の標準の消去ボタンと同じ色（UIKit の tertiaryLabel と同じ値）
+                // iOS の標準の消去ボタンと同じ色（UIKit の tertiaryLabel と同じ値）。
+                // 外側で決めた文字の色に対する段階なので、外側で文字の色を決めると、この色も変わる
                 .foregroundStyle(.tertiary)
                 .padding(.horizontal, Layout.searchClearHorizontalPadding)
                 .padding(.vertical, Layout.searchClearVerticalHitPadding)
