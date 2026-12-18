@@ -52,9 +52,10 @@
 - 詳細は `docs/10_design/04_デザインガイドライン.md` を参照
 - `Color+App.swift`、`Font+App.swift`（Color、Font の extension）の定義を使う
 - 色の値は、デザインガイドラインの表と同じにする（`Color+AppTests` で確かめる）
+- アプリのアクセントカラー（アセットカタログの `AccentColor`）は、appPrimary と同じ色にする（`Color+AppTests` で確かめる）。画面全体（タブなど）に `.tint` を付けない（iOS 26 で、アラートや選択肢のボタンまで色が移るため）。iOS 26 のバーのボタンは、アクセントカラーでは色が付かないので、赤にするボタンにだけ `.tint` を付ける
 - フォントは定義を使い、その場でサイズを書かない（`Font.system(size:)` を画面のコードで直接使わない）。新しい用途のフォントが必要なときは、先に定義を追加する
 - フォントの定義は、iOS の標準の文字サイズの段階（テキストスタイル）から `Font.rounded(_:weight:)` で作り、独自のサイズは作らない。ナビゲーションバーとタブバーの文字は、標準の書体のまま使う（#27 で決めた）
-- 例外として、SF Symbols のアイコンの大きさは、文字ではないのでフォントの定義を使わない。View の定数（例: `private enum Layout`）に書いた大きさで `.font(.system(size:weight:))` を使う。`.resizable()` で引き伸ばさない。アイコンの大きさは、移行前の UIKit の画面と同じく、「テキストサイズ」の設定では変えない。今後、アイコンも文字と一緒に大きくする形に変え、この例外をなくす（README の TODO）
+- 例外として、SF Symbols のアイコンの大きさは、文字ではないのでフォントの定義を使わない。View の定数（例: `private enum Layout`）に書いた大きさで `.font(.system(size:weight:))` を使う。`.resizable()` で引き伸ばさない。アイコンの大きさは、移行前の UIKit の画面と同じく、「テキストサイズ」の設定では変えない（ただし、記録一覧の「検索を終了」の × は、移行前の UIKit の画面で検索欄の文字と一緒に大きくしていたので、`@ScaledMetric` で同じく大きくする）。今後、アイコンも文字と一緒に大きくする形に変え、この例外をなくす（README の TODO）
 - 再利用可能なコンポーネントを作成（ボタン、カード、タグなど）
 
 ### 4. データ管理
@@ -139,7 +140,7 @@ mennikki/
 ## 開発環境・注意事項
 
 - **Xcode** を使用。`PBXFileSystemSynchronizedRootGroup` によりファイルが自動追加されるため、pbxprojの手動編集は不要
-- **Deployment Target は iOS 18.0**（2026-12-17 に 17.0 から上げた（#96）。標準の検索で、検索中もボタンを隠さない指定が iOS 17.1 からのため。iOS 18 は iOS 17 と同じ iPhone で動き、テストも iOS 18 と 26 で行っている。17.0 は、Swift 5.10 + Xcode 16.2 で `_swift_task_deinitOnExecutor` リンクエラーが発生したため、iOS 15 から変えたもの）
+- **Deployment Target は iOS 18.0**（2026-12-17 に 17.0 から上げた（#96）。タブの書き方（`TabView` の中の `Tab`）が iOS 18 からのため。iOS 18 は iOS 17 と同じ iPhone で動き、テストも iOS 18 と 26 で行っている。17.0 は、Swift 5.10 + Xcode 16.2 で `_swift_task_deinitOnExecutor` リンクエラーが発生したため、iOS 15 から変えたもの）
 - UIKit は、写真の縮小・変換・サムネイルの処理（`UIImage`）だけで使う（#27 で残すと決めた）
 
 ## 開発フロー（必ずこの順で行う）
