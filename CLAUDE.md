@@ -90,9 +90,9 @@
 ```
 mennikki/
 ├── Models/              # Core Dataモデル、Enum定義（RamenType, Prefecture, RootScreen）、詳細画面のヘッダーの高さ（RecordDetailHeader）、保存する写真の縮小と変換（RecordPhotoEncoder）、一覧のカードに出す値（RecordCardContent）とサムネイル（RecordThumbnail）
-├── MennikkiApp.swift    # アプリの入口（SwiftUI の App）。データを開けたかで、タブの画面か知らせる画面を出す
+├── MennikkiApp.swift    # アプリの入口（SwiftUI の App）。データを開けたかで、タブの画面か知らせる画面を出す。開けなかったときは、保護が解けたときと前に出たときに開き直す
 ├── Views/               # SwiftUI の画面（RecordTabsView, StoreLoadErrorView, RecordListView, FavoriteListView, RecordDetailView, AddRecordView）と部品（RecordGridView, RecordCardView, RecordListEmptyStateView, StarRatingInputView, PushDownButtonStyle）
-├── ViewModels/          # 画面ごとのViewModel（RecordListViewModel, RecordDetailViewModel, AddRecordViewModel）と、タブの中の画面の移動の状態（RecordTabNavigation）
+├── ViewModels/          # 画面ごとのViewModel（RecordListViewModel, RecordDetailViewModel, AddRecordViewModel）と、タブの中の画面の移動の状態（RecordTabNavigation）、アプリの入口で出す画面（RootScreenViewModel）
 ├── Managers/            # CoreDataManager（シングルトン）
 ├── Extensions/          # Color, Font, UIImage 拡張
 ├── Assets.xcassets      # 画像と色（アプリのアクセントカラーの AccentColor を含む）
@@ -142,7 +142,7 @@ mennikki/
 
 - **Xcode** を使用。`PBXFileSystemSynchronizedRootGroup` によりファイルが自動追加されるため、pbxprojの手動編集は不要
 - **Deployment Target は iOS 18.0**（2026-12-17 に 17.0 から上げた（#96）。タブの書き方（`TabView` の中の `Tab`）が iOS 18 からのため。iOS 18 は iOS 17 と同じ iPhone で動き、テストも iOS 18 と 26 で行っている。17.0 は、Swift 5.10 + Xcode 16.2 で `_swift_task_deinitOnExecutor` リンクエラーが発生したため、iOS 15 から変えたもの）
-- UIKit は、写真の縮小・変換・サムネイルの処理（`UIImage`）だけで使う（#27 で残すと決めた）
+- UIKit は、写真の縮小・変換・サムネイルの処理（`UIImage`）と、データの保護が解けた知らせ（`UIApplication.protectedDataDidBecomeAvailableNotification`）だけで使う（写真は #27 で残すと決めた。知らせは #103 で決めた。SwiftUI と Foundation には、この知らせがないため）
 
 ## 開発フロー（必ずこの順で行う）
 1. 作業前に対応するissueを確認する（なければ作る）

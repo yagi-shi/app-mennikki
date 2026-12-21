@@ -5,7 +5,7 @@
 
 import Foundation
 
-/// アプリを開いたときに、最初に出す画面
+/// アプリの入口で出す画面。データを開けなかったあとに開き直せたら、タブの画面に変わる（`RootScreenViewModel`）
 enum RootScreen: Equatable {
     /// 記録一覧とお気に入りのタブの画面
     case recordTabs
