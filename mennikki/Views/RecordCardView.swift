@@ -68,6 +68,9 @@ struct RecordCardView: View {
                 }
             }
             .clipped()
+            // clipped() は、枠からはみ出た写真を見えなくするだけで、押せる範囲は変えない。
+            // 押せる範囲も枠の中に限らないと、はみ出た部分が上や左のカードに重なり（一覧では、あとに並ぶカードほど上に重なる）、そのカードを押すと、この記録が開く
+            .contentShape(Rectangle())
     }
 
     private func photo(_ image: UIImage) -> some View {
