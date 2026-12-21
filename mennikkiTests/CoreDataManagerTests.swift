@@ -271,7 +271,113 @@ struct CoreDataManagerTests {
         #expect(try TemporaryStore.fileNames(in: storeDirectory) == originalFileNames)
     }
 
+    // MARK: - データの形の移し替え
+
+    @Test("今の形でも、記録の形は版 1 と同じ（記録の欄を変えていない）")
+    func recordEntityIsSameAsVersion1() throws {
+        let version1Model = try ModelVersion1Store.loadModel()
+        let manager = CoreDataManager(inMemory: true)
+        let currentModel = try #require(manager.viewContext?.persistentStoreCoordinator?.managedObjectModel)
+
+        let version1Record = try #require(version1Model.entitiesByName["Record"])
+        let currentRecord = try #require(currentModel.entitiesByName["Record"])
+        #expect(currentRecord.versionHash == version1Record.versionHash)
+    }
+
+    @Test("版 1 の形で保存した記録は、今の形で開いても、件数と、すべての欄の値（写真を含む）が変わらない")
+    func recordsSavedInVersion1AreKeptAfterMigration() throws {
+        let storeURL = try TemporaryStore.makeURL()
+        defer { TemporaryStore.removeDirectory(of: storeURL) }
+        let savedRecords: [ModelVersion1Store.RecordValues] = [.allFieldsFilled, .requiredFieldsOnly]
+        try ModelVersion1Store.create(at: storeURL, records: savedRecords)
+
+        let manager = CoreDataManager(inMemory: false, storeURL: storeURL)
+
+        #expect(manager.isStoreAvailable)
+        let migratedRecords = manager.fetchAllRecords().map(ModelVersion1Store.RecordValues.init)
+        #expect(migratedRecords == savedRecords)
+    }
+
+    @Test("版 1 の形の保存ファイルを開いたあと、行きたいお店を足して保存でき、記録は変わらない")
+    func shopToVisitCanBeSavedAfterMigration() throws {
+        let storeURL = try TemporaryStore.makeURL()
+        defer { TemporaryStore.removeDirectory(of: storeURL) }
+        try ModelVersion1Store.create(at: storeURL, records: [.requiredFieldsOnly])
+        let manager = CoreDataManager(inMemory: false, storeURL: storeURL)
+
+        #expect(manager.createShopToVisit(storeName: "麺屋 鈴木") != nil)
+
+        // 保存先に書かれたかを、別に開いて確かめる
+        let reopened = CoreDataManager(inMemory: false, storeURL: storeURL)
+        #expect(try shopNames(in: reopened) == ["麺屋 鈴木"])
+        #expect(reopened.fetchAllRecords().map(ModelVersion1Store.RecordValues.init) == [.requiredFieldsOnly])
+    }
+
+    // MARK: - 行きたいお店
+
+    @Test("行きたいお店を作ると、店名と作成日時が入って、保存先に書かれる")
+    func createShopToVisitSavesShop() throws {
+        let manager = CoreDataManager(inMemory: true)
+
+        let shop = try #require(manager.createShopToVisit(storeName: "麺屋 鈴木"))
+
+        #expect(shop.storeName == "麺屋 鈴木")
+        #expect(shop.createdAt != nil)
+        #expect(shop.id != nil)
+        #expect(try savedShopCount(in: manager) == 1)
+    }
+
+    @Test("行きたいお店の店名を変えると、保存先に書かれる")
+    func updateShopToVisitSavesStoreName() throws {
+        let manager = CoreDataManager(inMemory: true)
+        let shop = try #require(manager.createShopToVisit(storeName: "麺屋 鈴木"))
+
+        #expect(manager.updateShopToVisit(shop, storeName: "麺屋 佐藤"))
+
+        #expect(try shopNames(in: manager) == ["麺屋 佐藤"])
+        #expect(manager.viewContext?.hasChanges == false)
+    }
+
+    @Test("行きたいお店を消すと、保存先から消え、記録は変わらない")
+    func deleteShopToVisitKeepsRecords() throws {
+        let manager = CoreDataManager(inMemory: true)
+        try #require(manager.createRecord(storeName: "テスト軒", ramenType: .shoyu, visitDate: Date()) != nil)
+        let shop = try #require(manager.createShopToVisit(storeName: "麺屋 鈴木"))
+
+        #expect(manager.deleteShopToVisit(shop))
+
+        #expect(try savedShopCount(in: manager) == 0)
+        #expect(manager.fetchAllRecords().map(\.storeName) == ["テスト軒"])
+    }
+
+    @Test("ストアを開けなかったときは、行きたいお店を書き込まない")
+    func createShopToVisitFailsWhenStoreIsNotAvailable() throws {
+        let storeURL = try TemporaryStore.makeBrokenFile()
+        defer { TemporaryStore.removeDirectory(of: storeURL) }
+        let originalData = try Data(contentsOf: storeURL)
+        let manager = CoreDataManager(inMemory: false, storeURL: storeURL)
+
+        #expect(manager.createShopToVisit(storeName: "麺屋 鈴木") == nil)
+        #expect(try Data(contentsOf: storeURL) == originalData)
+    }
+
     // MARK: - Helper Methods
+
+    /// 保存先に書かれた、行きたいお店の店名（作った日時の新しい順）。
+    /// viewContext から読むと、まだ保存していない変更も含まれるので、別のコンテキストから読む
+    private func shopNames(in manager: CoreDataManager) throws -> [String] {
+        let context = manager.newBackgroundContext()
+        return try context.performAndWait {
+            let request: NSFetchRequest<ShopToVisit> = ShopToVisit.fetchRequest()
+            request.sortDescriptors = [NSSortDescriptor(key: "createdAt", ascending: false)]
+            return try context.fetch(request).compactMap(\.storeName)
+        }
+    }
+
+    /// 保存先に書かれた、行きたいお店の数
+    private func savedShopCount(in manager: CoreDataManager) throws -> Int {
+        try shopNames(in: manager).count
+    }
 
     /// 保存先に書かれた、お気に入りの記録の数。
     /// viewContext から読むと、まだ保存していない変更も含まれ、保存したかを確かめられないので、別のコンテキストから読む

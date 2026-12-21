@@ -267,7 +267,58 @@ struct AddRecordViewModelTests {
         #expect(viewModel.costText == "")
     }
 
+    // MARK: - 行きたいお店から記録する
+
+    @Test("行きたいお店から開くと、新規作成で、そのお店の店名が入力の初期値になる")
+    func visitedShopStoreNameIsInitialValue() throws {
+        let manager = CoreDataManager(inMemory: true)
+        let shop = try #require(manager.createShopToVisit(storeName: "麺屋 鈴木"))
+
+        let viewModel = AddRecordViewModel(visitedShop: shop, dataManager: manager)
+
+        #expect(viewModel.storeName == "麺屋 鈴木")
+        #expect(viewModel.isEditMode == false)
+    }
+
+    @Test("行きたいお店から開いて保存すると、記録が 1 件増え、そのお店だけが行きたいお店から消える")
+    func savingRecordFromVisitedShopRemovesShop() throws {
+        let manager = CoreDataManager(inMemory: true)
+        let visitedShop = try #require(manager.createShopToVisit(storeName: "麺屋 鈴木"))
+        try #require(manager.createShopToVisit(storeName: "まだ行っていない店") != nil)
+        let viewModel = AddRecordViewModel(visitedShop: visitedShop, dataManager: manager)
+        viewModel.ramenType = .shoyu
+        viewModel.rating = 4
+
+        #expect(viewModel.save(photoData: nil) == .saved(shouldRequestReview: false))
+
+        #expect(manager.fetchAllRecords().map(\.storeName) == ["麺屋 鈴木"])
+        #expect(try savedShopNames(in: manager) == ["まだ行っていない店"])
+    }
+
+    @Test("行きたいお店から開いても、保存できなかったときは（種類を選んでいないなど）、記録は増えず、お店は消えない")
+    func failedSaveFromVisitedShopKeepsShop() throws {
+        let manager = CoreDataManager(inMemory: true)
+        let visitedShop = try #require(manager.createShopToVisit(storeName: "麺屋 鈴木"))
+        let viewModel = AddRecordViewModel(visitedShop: visitedShop, dataManager: manager)
+        viewModel.rating = 4
+
+        #expect(viewModel.save(photoData: nil) == .failed)
+
+        #expect(manager.fetchAllRecords().isEmpty)
+        #expect(try savedShopNames(in: manager) == ["麺屋 鈴木"])
+    }
+
     // MARK: - ヘルパー
+
+    /// 保存先に書かれた、行きたいお店の店名。
+    /// viewContext から読むと、まだ保存していない変更も含まれるので、別のコンテキストから読む
+    private func savedShopNames(in manager: CoreDataManager) throws -> [String] {
+        let context = manager.newBackgroundContext()
+        return try context.performAndWait {
+            let request: NSFetchRequest<ShopToVisit> = ShopToVisit.fetchRequest()
+            return try context.fetch(request).compactMap(\.storeName)
+        }
+    }
 
     /// すべての入力が正しい、新規作成の ViewModel を作る。テストでは、確かめたい入力だけを変える
     /// - Parameter dataManager: 省いたときは、新しいインメモリのストアを使う

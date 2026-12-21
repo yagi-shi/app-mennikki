@@ -106,6 +106,30 @@ struct RecordTabNavigationTests {
         #expect(navigation.editor == .edit(record))
     }
 
+    @Test("行きたいお店のチェックで「記録する」を選ぶと、そのお店から、新規記録の画面を開く")
+    func showNewRecordEditorForVisitedShopOpensNewRecord() throws {
+        let manager = CoreDataManager(inMemory: true)
+        let shop = try #require(manager.createShopToVisit(storeName: "麺屋 鈴木"))
+        let navigation = RecordTabNavigation()
+
+        navigation.showNewRecordEditor(for: shop)
+
+        #expect(navigation.editor == .newRecordForVisitedShop(shop))
+    }
+
+    @Test("行きたいお店から新規記録の画面を開いている途中に、ほかのお店で開く指示を受けても、開き直さない")
+    func showNewRecordEditorForVisitedShopWhileOpenKeepsCurrentShop() throws {
+        let manager = CoreDataManager(inMemory: true)
+        let firstShop = try #require(manager.createShopToVisit(storeName: "1 軒目"))
+        let secondShop = try #require(manager.createShopToVisit(storeName: "2 軒目"))
+        let navigation = RecordTabNavigation()
+
+        navigation.showNewRecordEditor(for: firstShop)
+        navigation.showNewRecordEditor(for: secondShop)
+
+        #expect(navigation.editor == .newRecordForVisitedShop(firstShop))
+    }
+
     // MARK: - 登録・編集画面を閉じるとき
 
     @Test("保存して閉じるときに、ストア評価を頼むと決まっていたら、閉じ終わったあとに頼む")
