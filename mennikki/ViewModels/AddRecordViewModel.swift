@@ -55,6 +55,8 @@ final class AddRecordViewModel {
 
     /// 編集する記録。新規作成のときは nil
     @ObservationIgnored let recordToEdit: Record?
+    /// 行きたいお店から記録するときの、そのお店。記録を保存したら、行きたいお店から消す
+    @ObservationIgnored private let visitedShop: ShopToVisit?
     @ObservationIgnored private let dataManager: CoreDataManager
 
     var isEditMode: Bool { recordToEdit != nil }
@@ -64,11 +66,16 @@ final class AddRecordViewModel {
 
     /// - Parameters:
     ///   - recordToEdit: 編集する記録。新規作成のときは省く
+    ///   - visitedShop: 行きたいお店から記録するときの、そのお店。店名を入力の初期値にする。編集のときは使わない
     ///   - dataManager: 記録の読み書きに使う。テストでインメモリのものを渡せるように、外から受け取る
-    init(recordToEdit: Record? = nil, dataManager: CoreDataManager = .shared) {
+    init(recordToEdit: Record? = nil, visitedShop: ShopToVisit? = nil, dataManager: CoreDataManager = .shared) {
         self.recordToEdit = recordToEdit
+        self.visitedShop = visitedShop
         self.dataManager = dataManager
 
+        if let visitedShop {
+            storeName = visitedShop.storeName ?? ""
+        }
         guard let recordToEdit else { return }
         storeName = recordToEdit.storeName ?? ""
         ramenType = RamenType(rawValue: recordToEdit.ramenType ?? "")
@@ -134,7 +141,8 @@ final class AddRecordViewModel {
             rating: ratingValue,
             comment: commentToSave,
             photo: photoData,
-            prefecture: prefecture
+            prefecture: prefecture,
+            visitedShop: visitedShop
         )
         guard createdRecord != nil else { return .failed }
 

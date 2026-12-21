@@ -7,7 +7,7 @@ import Foundation
 import CoreData
 import Observation
 
-/// 1 つのタブ（記録、お気に入り）の中の、画面の移動の状態。
+/// 1 つのタブ（記録、お気に入り、行きたい）の中の、画面の移動の状態。
 /// 詳細画面へ進むこと、登録・編集画面を開いて閉じること、閉じたあとにストア評価を頼むかを受け持つ。画面の部品は扱わない。
 /// カードや＋ボタンをすばやく 2 回押しても、画面を 1 つだけ開く
 @Observable
@@ -19,6 +19,8 @@ final class RecordTabNavigation {
         case newRecord
         /// 記録を編集する
         case edit(Record)
+        /// 行ったお店を、行きたいお店から記録する（新しい記録を作る）
+        case newRecordForVisitedShop(ShopToVisit)
 
         var id: Self { self }
     }
@@ -57,6 +59,11 @@ final class RecordTabNavigation {
 
     func showEditor(for record: Record) {
         show(.edit(record))
+    }
+
+    /// 行きたいお店のチェックで「記録する」を選んだとき
+    func showNewRecordEditor(for visitedShop: ShopToVisit) {
+        show(.newRecordForVisitedShop(visitedShop))
     }
 
     private func show(_ editorToShow: Editor) {

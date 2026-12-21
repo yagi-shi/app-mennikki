@@ -40,7 +40,9 @@ class CoreDataManager {
     private static let modelName = "mennikki"
 
     /// 全インスタンスで共有するデータモデル。
-    /// コンテナごとに読み込むと Record のエンティティ定義が重複し、Core Data が一意に特定できなくなる
+    /// コンテナごとに読み込むと Record のエンティティ定義が重複し、Core Data が一意に特定できなくなる。
+    /// データの形は版を分けていて（mennikki.xcdatamodeld）、ここで読むのは今の版。
+    /// 前の版で保存したストアは、開くときに Core Data が自動で今の版に移し替える（自動で移し替える設定は既定で有効で、変えていない）
     private static let managedObjectModel: NSManagedObjectModel? = {
         guard let url = Bundle(for: CoreDataManager.self).url(forResource: modelName, withExtension: "momd") else {
             return nil
@@ -144,6 +146,8 @@ class CoreDataManager {
     ///   - comment: コメント（オプション）
     ///   - photo: 写真データ（オプション）
     ///   - isFavorite: お気に入りフラグ（デフォルト: false）
+    ///   - visitedShop: 行きたいお店から記録するときの、そのお店。記録と同じ保存で、行きたいお店から消す
+    ///     （記録だけが保存されて、お店が残ることがないように、1 回の保存で行う）
     /// - Returns: 作成されたRecord、エラー時はnil
     @discardableResult
     func createRecord(
@@ -155,10 +159,14 @@ class CoreDataManager {
         comment: String? = nil,
         photo: Data? = nil,
         isFavorite: Bool = false,
-        prefecture: Prefecture? = nil
+        prefecture: Prefecture? = nil,
+        visitedShop: ShopToVisit? = nil
     ) -> Record? {
         guard let context = viewContext else { return nil }
 
+        if let visitedShop {
+            context.delete(visitedShop)
+        }
         let record = Record(context: context)
         record.id = UUID()
         record.storeName = storeName
@@ -342,6 +350,46 @@ class CoreDataManager {
             logger.error("Error fetching registered ramen types: \(error.localizedDescription, privacy: .public)")
             return []
         }
+    }
+
+    // MARK: - 行きたいお店
+
+    /// 行きたいお店を作る
+    /// - Parameter storeName: 店名。前後の空白の除去と長さの確認は、呼ぶ側（ShopToVisitListViewModel）が行う
+    /// - Returns: 作った行きたいお店。ストアを開けていないときや、保存できなかったときは nil
+    @discardableResult
+    func createShopToVisit(storeName: String) -> ShopToVisit? {
+        guard let context = viewContext else { return nil }
+
+        let shop = ShopToVisit(context: context)
+        shop.id = UUID()
+        shop.storeName = storeName
+        shop.createdAt = Date()
+
+        do {
+            try context.save()
+            return shop
+        } catch {
+            logger.error("Error creating shop to visit: \(error.localizedDescription, privacy: .public)")
+            return nil
+        }
+    }
+
+    /// 行きたいお店の店名を変える
+    /// - Returns: 保存できたら true
+    @discardableResult
+    func updateShopToVisit(_ shop: ShopToVisit, storeName: String) -> Bool {
+        shop.storeName = storeName
+        return saveContext()
+    }
+
+    /// 行きたいお店を消す
+    /// - Returns: 保存できたら true
+    @discardableResult
+    func deleteShopToVisit(_ shop: ShopToVisit) -> Bool {
+        guard let context = viewContext else { return false }
+        context.delete(shop)
+        return saveContext()
     }
 
     // MARK: - Helper Methods
