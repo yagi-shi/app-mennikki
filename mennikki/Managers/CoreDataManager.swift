@@ -73,15 +73,24 @@ class CoreDataManager {
                 forKey: NSPersistentStoreFileProtectionKey
             )
         }
+        loadStores(of: container)
+        return container
+    }()
+
+    /// ストアを開く。開けたら `isStoreLoaded` を true にする。
+    /// 開けなかったときは、値を変えない。開けているときにもう一度開いて失敗しても（二重に開くエラー）、開けていない状態にしないため
+    private func loadStores(of container: NSPersistentContainer) {
         container.loadPersistentStores { [weak self] _, error in
             if let error = error as NSError? {
-                logger.error("Persistent store load error: \(error.localizedDescription, privacy: .public)")
+                // 原因を調べられるように、エラーの種類と番号も残す。ファイルの場所は、端末の中のアプリのフォルダの ID が入るので残さない
+                // NSSQLiteErrorDomain は、Apple の資料ではエラーの domain の名前。userInfo にこの名前で番号が入ることは、端末のログで確かめた
+                let sqliteErrorCode = error.userInfo[NSSQLiteErrorDomain].map { "\($0)" } ?? "none"
+                logger.error("Persistent store load error: \(error.domain, privacy: .public) \(error.code, privacy: .public), SQLite: \(sqliteErrorCode, privacy: .public), \(error.localizedDescription, privacy: .public)")
             } else {
                 self?.isStoreLoaded = true
             }
         }
-        return container
-    }()
+    }
 
     /// 保存したデータ（ストア）を開けたかどうか。まだ開いていなければ、ここで開く。
     /// 開けなかったときは、記録の読み書きをしない（`viewContext` が nil を返す）
@@ -91,6 +100,18 @@ class CoreDataManager {
         // SQLite のストアは既定で同期で開く（shouldAddStoreAsynchronously が false）ので、ここで値が決まっている。
         // 非同期で開くように変えると、開けるストアでも false を返すので、変えるときはこの処理も見直す
         _ = persistentContainer
+        return isStoreLoaded
+    }
+
+    /// 開けていなければ、もう一度開く。開けたかどうかを返す。
+    /// 端末のロック中などに、データの保護でファイルを読めずに開けなかったとき、保護が解けてから開き直すために使う。
+    /// 開けているときは何もしない（もう一度開くと、Core Data が同じストアを二重に開こうとして、エラーになる）
+    func reopenStoreIfNeeded() -> Bool {
+        dispatchPrecondition(condition: .onQueue(.main))
+        // 一度も開いていなければ、isStoreAvailable がここで開く（開けなければ、続けてもう一度開こうとする）
+        if isStoreAvailable { return true }
+        // isStoreAvailable と同じく、同期で開くので、ここで値が決まっている
+        loadStores(of: persistentContainer)
         return isStoreLoaded
     }
 

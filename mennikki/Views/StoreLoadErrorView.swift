@@ -50,7 +50,7 @@ struct StoreLoadErrorView: View {
                 wrappingText("記録のデータは、端末に残っています。アプリを削除すると、このデータも消えてしまうので、削除しないでください。")
 
                 VStack(alignment: .leading, spacing: Layout.itemSpacing) {
-                    // 裏から戻しただけでは読み込み直さないので、アプリを終了してから開いてもらう
+                    // 裏から戻したときも読み込み直すが、終了してから開いても読み込み直すので、#83 で決めたこの文のままにしている（#103）
                     wrappingText("次のことを試したあと、アプリを終了してから、もう一度開いてください。")
                     ForEach(Self.thingsToTry, id: \.self) { thingToTry in
                         bulletItem(thingToTry)
