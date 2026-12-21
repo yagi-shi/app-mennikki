@@ -186,8 +186,8 @@ struct CoreDataManagerTests {
 
     @Test("保存先を指定すると、その場所にストアを作って開ける")
     func storeAtGivenURLIsAvailable() throws {
-        let storeURL = try makeTemporaryStoreURL()
-        defer { removeTemporaryDirectory(of: storeURL) }
+        let storeURL = try TemporaryStore.makeURL()
+        defer { TemporaryStore.removeDirectory(of: storeURL) }
         let manager = CoreDataManager(inMemory: false, storeURL: storeURL)
 
         #expect(manager.isStoreAvailable)
@@ -197,8 +197,8 @@ struct CoreDataManagerTests {
 
     @Test("データベースではないファイルが保存先にあるときは、開けなかったと返す")
     func brokenStoreFileIsNotAvailable() throws {
-        let storeURL = try makeBrokenStoreFile()
-        defer { removeTemporaryDirectory(of: storeURL) }
+        let storeURL = try TemporaryStore.makeBrokenFile()
+        defer { TemporaryStore.removeDirectory(of: storeURL) }
         let manager = CoreDataManager(inMemory: false, storeURL: storeURL)
 
         #expect(manager.isStoreAvailable == false)
@@ -206,11 +206,11 @@ struct CoreDataManagerTests {
 
     @Test("開けなかったときは、記録を書き込まず、保存先のファイルを消したり書き換えたり、ほかのファイルを作ったりしない")
     func brokenStoreFileIsLeftAsIs() throws {
-        let storeURL = try makeBrokenStoreFile()
-        defer { removeTemporaryDirectory(of: storeURL) }
+        let storeURL = try TemporaryStore.makeBrokenFile()
+        defer { TemporaryStore.removeDirectory(of: storeURL) }
         let storeDirectory = storeURL.deletingLastPathComponent()
         let originalData = try Data(contentsOf: storeURL)
-        let originalFileNames = try fileNames(in: storeDirectory)
+        let originalFileNames = try TemporaryStore.fileNames(in: storeDirectory)
         let manager = CoreDataManager(inMemory: false, storeURL: storeURL)
 
         let createdRecord = manager.createRecord(storeName: "テスト軒", ramenType: .shoyu, visitDate: Date())
@@ -219,36 +219,57 @@ struct CoreDataManagerTests {
         #expect(manager.fetchAllRecords().isEmpty)
         #expect(try Data(contentsOf: storeURL) == originalData)
         // SQLite の作業用のファイル（-wal、-shm）なども、増えていない
-        #expect(try fileNames(in: storeDirectory) == originalFileNames)
+        #expect(try TemporaryStore.fileNames(in: storeDirectory) == originalFileNames)
+    }
+
+    // MARK: - 開き直す
+
+    @Test("開けなかったあと、開ける状態に戻してから開き直すと、開けたと返し、前に保存した記録を読める")
+    func reopenAfterStoreBecomesReadable() throws {
+        let storeURL = try TemporaryStore.makeURL()
+        defer { TemporaryStore.removeDirectory(of: storeURL) }
+        let writer = CoreDataManager(inMemory: false, storeURL: storeURL)
+        try #require(writer.createRecord(storeName: "テスト軒", ramenType: .shoyu, visitDate: Date()) != nil)
+        try TemporaryStore.setReadable(false, at: storeURL)
+        let manager = CoreDataManager(inMemory: false, storeURL: storeURL)
+        try #require(manager.isStoreAvailable == false)
+
+        try TemporaryStore.setReadable(true, at: storeURL)
+
+        #expect(manager.reopenStoreIfNeeded())
+        #expect(manager.isStoreAvailable)
+        #expect(manager.fetchAllRecords().map(\.storeName) == ["テスト軒"])
+    }
+
+    @Test("開けているときに開き直しても、二重には開かず、記録も変わらない")
+    func reopenWhileStoreIsOpenKeepsSingleStore() throws {
+        let storeURL = try TemporaryStore.makeURL()
+        defer { TemporaryStore.removeDirectory(of: storeURL) }
+        let manager = CoreDataManager(inMemory: false, storeURL: storeURL)
+        try #require(manager.createRecord(storeName: "テスト軒", ramenType: .shoyu, visitDate: Date()) != nil)
+
+        #expect(manager.reopenStoreIfNeeded())
+        #expect(manager.viewContext?.persistentStoreCoordinator?.persistentStores.count == 1)
+        #expect(manager.fetchAllRecords().map(\.storeName) == ["テスト軒"])
+    }
+
+    @Test("開けないままで開き直すと、開けなかったと返し、記録を書き込まず、保存先のファイルを消したり書き換えたり、ほかのファイルを作ったりしない")
+    func reopenWhileStoreIsBrokenLeavesFileAsIs() throws {
+        let storeURL = try TemporaryStore.makeBrokenFile()
+        defer { TemporaryStore.removeDirectory(of: storeURL) }
+        let storeDirectory = storeURL.deletingLastPathComponent()
+        let originalData = try Data(contentsOf: storeURL)
+        let originalFileNames = try TemporaryStore.fileNames(in: storeDirectory)
+        let manager = CoreDataManager(inMemory: false, storeURL: storeURL)
+        try #require(manager.isStoreAvailable == false)
+
+        #expect(manager.reopenStoreIfNeeded() == false)
+        #expect(manager.createRecord(storeName: "テスト軒", ramenType: .shoyu, visitDate: Date()) == nil)
+        #expect(try Data(contentsOf: storeURL) == originalData)
+        #expect(try TemporaryStore.fileNames(in: storeDirectory) == originalFileNames)
     }
 
     // MARK: - Helper Methods
-
-    /// テストごとの一時フォルダの中の、まだ作られていないストアの場所
-    private func makeTemporaryStoreURL() throws -> URL {
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        return directory.appendingPathComponent("mennikki.sqlite")
-    }
-
-    /// データベースではない中身のファイルを、一時フォルダのストアの場所に置く。
-    /// 空のファイルは SQLite が新しいデータベースとして扱うので、中身のあるファイルにする
-    private func makeBrokenStoreFile() throws -> URL {
-        let storeURL = try makeTemporaryStoreURL()
-        let brokenContent = String(repeating: "これはデータベースではありません。", count: 100)
-        try Data(brokenContent.utf8).write(to: storeURL)
-        return storeURL
-    }
-
-    /// フォルダの中にあるファイルの名前
-    private func fileNames(in directory: URL) throws -> Set<String> {
-        Set(try FileManager.default.contentsOfDirectory(atPath: directory.path))
-    }
-
-    /// `makeTemporaryStoreURL()` で作った一時フォルダを、中身ごと消す
-    private func removeTemporaryDirectory(of storeURL: URL) {
-        try? FileManager.default.removeItem(at: storeURL.deletingLastPathComponent())
-    }
 
     /// 保存先に書かれた、お気に入りの記録の数。
     /// viewContext から読むと、まだ保存していない変更も含まれ、保存したかを確かめられないので、別のコンテキストから読む
