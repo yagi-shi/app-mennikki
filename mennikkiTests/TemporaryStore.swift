@@ -27,9 +27,9 @@ enum TemporaryStore {
 
     /// ストアのファイルの読み書きの許可を、外したり戻したりする。
     /// 端末のロック中に、データの保護でファイルを読めない状態は、テストでは作れないので、その代わりに使う
-    static func setReadable(_ isReadable: Bool, at storeURL: URL) throws {
+    static func setAccessible(_ isAccessible: Bool, at storeURL: URL) throws {
         // 0o644 は、持ち主が読み書きでき、ほかの人は読める。0o000 は、誰も読み書きできない
-        let permissions = isReadable ? 0o644 : 0o000
+        let permissions = isAccessible ? 0o644 : 0o000
         try FileManager.default.setAttributes([.posixPermissions: permissions], ofItemAtPath: storeURL.path)
     }
 

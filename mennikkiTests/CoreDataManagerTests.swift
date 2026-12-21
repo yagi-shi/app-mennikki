@@ -230,11 +230,13 @@ struct CoreDataManagerTests {
         defer { TemporaryStore.removeDirectory(of: storeURL) }
         let writer = CoreDataManager(inMemory: false, storeURL: storeURL)
         try #require(writer.createRecord(storeName: "テスト軒", ramenType: .shoyu, visitDate: Date()) != nil)
-        try TemporaryStore.setReadable(false, at: storeURL)
+        try TemporaryStore.setAccessible(false, at: storeURL)
         let manager = CoreDataManager(inMemory: false, storeURL: storeURL)
         try #require(manager.isStoreAvailable == false)
+        // アプリと同じく、読めない間に開き直しても、開けない
+        #expect(manager.reopenStoreIfNeeded() == false)
 
-        try TemporaryStore.setReadable(true, at: storeURL)
+        try TemporaryStore.setAccessible(true, at: storeURL)
 
         #expect(manager.reopenStoreIfNeeded())
         #expect(manager.isStoreAvailable)

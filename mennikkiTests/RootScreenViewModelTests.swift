@@ -18,11 +18,11 @@ struct RootScreenViewModelTests {
         defer { TemporaryStore.removeDirectory(of: storeURL) }
         // 一度開いて、保存先のファイルを作っておく
         try #require(CoreDataManager(inMemory: false, storeURL: storeURL).isStoreAvailable)
-        try TemporaryStore.setReadable(false, at: storeURL)
+        try TemporaryStore.setAccessible(false, at: storeURL)
         let viewModel = RootScreenViewModel(dataManager: CoreDataManager(inMemory: false, storeURL: storeURL))
         try #require(viewModel.screen == .storeLoadError)
 
-        try TemporaryStore.setReadable(true, at: storeURL)
+        try TemporaryStore.setAccessible(true, at: storeURL)
         viewModel.reopenStoreIfNeeded()
 
         #expect(viewModel.screen == .recordTabs)
