@@ -5,7 +5,7 @@
 
 import SwiftUI
 
-/// 行きたいお店の店名を入れるシート（追加と、店名の編集で使う）。下から半分ほど出す
+/// 行きたいお店の店名を入れるシート（追加と、店名の編集で使う）。下から出し、画面の上まで広げる（標準の大きさのシート）
 /// - 上: キャンセルのボタンと題
 /// - 中央: 店名の入力欄と、保存のボタン（新規記録の画面の保存ボタンと同じ見た目）
 ///
@@ -57,7 +57,8 @@ struct ShopNameSheet: View {
                 Text(alertContent.message)
             }
         }
-        .presentationDetents([.medium])
+        // 高さを半分にすると、少し遅れて出るキーボードに押されて、シートが 2 段階で上がるので、標準の大きさ（画面の上まで）のままにする。
+        // 下に動かして閉じられることが分かるように、つまみを出す
         .presentationDragIndicator(.visible)
         // 開いたら、すぐに店名を打てるようにする
         .onAppear { isStoreNameFocused = true }
