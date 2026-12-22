@@ -120,7 +120,7 @@ struct ShopToVisitListViewModelTests {
         #expect(viewModel.nameSheet == .add)
         viewModel.nameSheet = nil
 
-        #expect(viewModel.add(storeName: "麺屋 鈴木") == .saved)
+        try #require(viewModel.add(storeName: "麺屋 鈴木") == .saved)
         let shop = try #require(viewModel.shops.first)
         viewModel.startRenaming(shop)
 
@@ -128,10 +128,10 @@ struct ShopToVisitListViewModelTests {
         #expect(viewModel.renamedStoreNameText == "麺屋 鈴木")
     }
 
-    @Test("シートを開いている間に、ほかのシートを開く指示を受けても、開き直さない")
-    func startingWhileOpenKeepsCurrentSheet() throws {
+    @Test("追加のシートを開いている間に、店名が押されても、店名を直すシートに切り替えない")
+    func startingRenameWhileAddSheetOpenKeepsAddSheet() throws {
         let viewModel = makeLoadedViewModel()
-        #expect(viewModel.add(storeName: "麺屋 鈴木") == .saved)
+        try #require(viewModel.add(storeName: "麺屋 鈴木") == .saved)
         let shop = try #require(viewModel.shops.first)
         viewModel.startAdding()
 
@@ -139,6 +139,18 @@ struct ShopToVisitListViewModelTests {
 
         #expect(viewModel.nameSheet == .add)
         #expect(viewModel.renamedStoreNameText == "")
+    }
+
+    @Test("店名を直すシートを開いている間に、＋が押されても、追加のシートに切り替えない")
+    func startingAddWhileRenameSheetOpenKeepsRenameSheet() throws {
+        let viewModel = makeLoadedViewModel()
+        try #require(viewModel.add(storeName: "麺屋 鈴木") == .saved)
+        let shop = try #require(viewModel.shops.first)
+        viewModel.startRenaming(shop)
+
+        viewModel.startAdding()
+
+        #expect(viewModel.nameSheet == .rename(shop))
     }
 
     @Test("追加のシートで追加できたら、シートを閉じる。入れた文字は、閉じ終わってから消す（閉じる途中に、欄が空に見えないように）")
@@ -177,18 +189,51 @@ struct ShopToVisitListViewModelTests {
         viewModel.startAdding()
         viewModel.newStoreNameText = "麺屋 鈴木"
 
-        // キャンセルのボタンと、シートを下に動かして閉じたときは、シートが nameSheet を nil にする
+        // キャンセルのボタンと、シートを下に動かして閉じたときは、画面が nameSheet を nil にする
+        viewModel.nameSheet = nil
+        viewModel.nameSheetDidDismiss()
+        viewModel.startAdding()
+
+        #expect(viewModel.nameSheet == .add)
+        #expect(viewModel.newStoreNameText == "麺屋 鈴木")
+        #expect(viewModel.shops.isEmpty)
+    }
+
+    @Test("追加できて閉じたあと、次に開いて入れた文字は、キャンセルで閉じても残す")
+    func cancellingAfterSuccessfulAddKeepsText() throws {
+        let viewModel = makeLoadedViewModel()
+        viewModel.startAdding()
+        viewModel.newStoreNameText = "麺屋 鈴木"
+        try #require(viewModel.saveNameSheet() == .saved)
+        viewModel.nameSheetDidDismiss()
+
+        viewModel.startAdding()
+        viewModel.newStoreNameText = "中華そば 山田"
         viewModel.nameSheet = nil
         viewModel.nameSheetDidDismiss()
 
+        #expect(viewModel.newStoreNameText == "中華そば 山田")
+    }
+
+    @Test("シートで保存できなかったときは（ストアを開けなかったときなど）、シートを開いたまま、入れた文字を残す")
+    func failedSaveKeepsSheetAndText() throws {
+        let storeURL = try TemporaryStore.makeBrokenFile()
+        defer { TemporaryStore.removeDirectory(of: storeURL) }
+        let viewModel = ShopToVisitListViewModel(dataManager: CoreDataManager(inMemory: false, storeURL: storeURL))
+        viewModel.load()
+        viewModel.startAdding()
+        viewModel.newStoreNameText = "麺屋 鈴木"
+
+        #expect(viewModel.saveNameSheet() == .failed)
+
+        #expect(viewModel.nameSheet == .add)
         #expect(viewModel.newStoreNameText == "麺屋 鈴木")
-        #expect(viewModel.shops.isEmpty)
     }
 
     @Test("店名を直すシートで保存できたら、店名が変わり、シートを閉じる。追加のシートの文字は変わらない")
     func savingRenameSheetRenamesAndClosesSheet() throws {
         let viewModel = makeLoadedViewModel()
-        #expect(viewModel.add(storeName: "麺屋 鈴木") == .saved)
+        try #require(viewModel.add(storeName: "麺屋 鈴木") == .saved)
         let shop = try #require(viewModel.shops.first)
         viewModel.newStoreNameText = "追加しかけの店"
         viewModel.startRenaming(shop)
