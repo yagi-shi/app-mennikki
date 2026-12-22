@@ -7,7 +7,7 @@ import Foundation
 import CoreData
 @testable import mennikki
 
-/// データの形の版 1 で作る保存ファイル。版 1 は、行きたいお店を足す前の形で、App Store の 1.1.0 から 1.2.0 のビルド 8 まで使っていた。
+/// データの形の版 1 で作る保存ファイル。版 1 は、行きたいお店を足す前の形で、最初の版から 1.2.0 のビルド 8 まで使っていた。
 /// 形の版を上げたあとも、版 1 で保存した記録を読めることを確かめるために使う
 enum ModelVersion1Store {
 

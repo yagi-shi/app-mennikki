@@ -295,8 +295,8 @@ struct AddRecordViewModelTests {
         #expect(try savedShopNames(in: manager) == ["まだ行っていない店"])
     }
 
-    @Test("行きたいお店から開いても、保存できなかったときは（種類を選んでいないなど）、記録は増えず、お店は消えない")
-    func failedSaveFromVisitedShopKeepsShop() throws {
+    @Test("行きたいお店から開いても、入力が足りず保存しなかったときは（種類を選んでいないなど）、記録は増えず、お店は消えない")
+    func incompleteInputFromVisitedShopKeepsShop() throws {
         let manager = CoreDataManager(inMemory: true)
         let visitedShop = try #require(manager.createShopToVisit(storeName: "麺屋 鈴木"))
         let viewModel = AddRecordViewModel(visitedShop: visitedShop, dataManager: manager)
@@ -304,6 +304,24 @@ struct AddRecordViewModelTests {
 
         #expect(viewModel.save(photoData: nil) == .failed)
 
+        #expect(manager.fetchAllRecords().isEmpty)
+        #expect(try savedShopNames(in: manager) == ["麺屋 鈴木"])
+    }
+
+    @Test("行きたいお店から開いた新規記録の画面を、キャンセルで閉じると、記録は増えず、お店は残る")
+    func cancellingRecordFromVisitedShopKeepsShop() throws {
+        let manager = CoreDataManager(inMemory: true)
+        let visitedShop = try #require(manager.createShopToVisit(storeName: "麺屋 鈴木"))
+        let navigation = RecordTabNavigation()
+        navigation.showNewRecordEditor(for: visitedShop)
+        // 保存できる入力をそろえてから、保存せずに閉じる
+        let viewModel = AddRecordViewModel(visitedShop: visitedShop, dataManager: manager)
+        viewModel.ramenType = .shoyu
+        viewModel.rating = 4
+
+        navigation.closeEditor()
+
+        #expect(navigation.editor == nil)
         #expect(manager.fetchAllRecords().isEmpty)
         #expect(try savedShopNames(in: manager) == ["麺屋 鈴木"])
     }
