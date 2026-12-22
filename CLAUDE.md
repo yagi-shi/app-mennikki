@@ -91,7 +91,7 @@
 mennikki/
 ├── Models/              # Core Dataモデル、Enum定義（RamenType, Prefecture, RootScreen）、詳細画面のヘッダーの高さ（RecordDetailHeader）、保存する写真の縮小と変換（RecordPhotoEncoder）、一覧のカードに出す値（RecordCardContent）とサムネイル（RecordThumbnail）
 ├── MennikkiApp.swift    # アプリの入口（SwiftUI の App）。データを開けたかで、タブの画面か知らせる画面を出す。開けなかったときは、保護が解けたときと前に出たときに開き直す
-├── Views/               # SwiftUI の画面（RecordTabsView, StoreLoadErrorView, RecordListView, FavoriteListView, ShopToVisitListView, RecordDetailView, AddRecordView）と部品（RecordGridView, RecordCardView, EmptyStateView, RecordListEmptyStateView, StarRatingInputView, PushDownButtonStyle）
+├── Views/               # SwiftUI の画面（RecordTabsView, StoreLoadErrorView, RecordListView, FavoriteListView, ShopToVisitListView, ShopNameSheet, RecordDetailView, AddRecordView）と部品（RecordGridView, RecordCardView, EmptyStateView, RecordListEmptyStateView, StarRatingInputView, PushDownButtonStyle）
 ├── ViewModels/          # 画面ごとのViewModel（RecordListViewModel, ShopToVisitListViewModel, RecordDetailViewModel, AddRecordViewModel）と、タブの中の画面の移動の状態（RecordTabNavigation）、アプリの入口で出す画面（RootScreenViewModel）、一覧の変更の知らせを受ける型（FetchedResultsChangeReceiver）
 ├── Managers/            # CoreDataManager（シングルトン）
 ├── Extensions/          # Color, Font, UIImage 拡張
