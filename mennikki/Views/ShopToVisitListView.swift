@@ -4,6 +4,7 @@
 //
 
 import SwiftUI
+import CoreData
 
 /// 行きたいお店の一覧画面
 /// - 中央: 行きたいお店の一覧（左にチェックのボタン、右に店名）か、1 件もないときの表示
@@ -23,8 +24,9 @@ struct ShopToVisitListView: View {
     @State private var checkedShop: ShopToVisit?
     /// 削除してよいかを聞いているお店
     @State private var shopToDelete: ShopToVisit?
-    /// 「記録せずに消す」を選んだお店。チェックの印を見せてから消すので、消すまでの間は、チェックの印を出して、押せなくする
-    @State private var shopIDsBeingCheckedOff: Set<ShopToVisit.ID> = []
+    /// 「記録せずに消す」を選んだお店。チェックの印を見せてから消すので、消すまでの間は、チェックの印を出して、押せなくする。
+    /// お店の id（UUID）は、消すと nil になるので、消したあとも変わらない objectID で覚える
+    @State private var shopIDsBeingCheckedOff: Set<NSManagedObjectID> = []
     @State private var isShowingDeleteError = false
 
     var body: some View {
@@ -62,7 +64,7 @@ struct ShopToVisitListView: View {
                         // ここではまだ消さず、確認を出してから消すので、すぐに消すことを表す role（destructive）は付けず、色だけを付ける
                         Button {
                             // チェックの印を見せてから消そうとしているお店は、もう消すので、聞かない
-                            guard !shopIDsBeingCheckedOff.contains(shop.id) else { return }
+                            guard !shopIDsBeingCheckedOff.contains(shop.objectID) else { return }
                             shopToDelete = shop
                         } label: {
                             Label("削除", systemImage: "trash")
@@ -80,9 +82,11 @@ struct ShopToVisitListView: View {
 
     private func row(for shop: ShopToVisit) -> some View {
         let storeName = shop.storeName ?? ""
-        let isBeingCheckedOff = shopIDsBeingCheckedOff.contains(shop.id)
+        let isBeingCheckedOff = shopIDsBeingCheckedOff.contains(shop.objectID)
         return HStack(spacing: Layout.rowSpacing) {
             Button {
+                // 指の操作は allowsHitTesting で止まるが、VoiceOver などで押す操作は止まらないので、ここでも止める
+                guard !isBeingCheckedOff else { return }
                 checkedShop = shop
             } label: {
                 Image(systemName: isBeingCheckedOff ? "checkmark.circle.fill" : "circle")
@@ -99,6 +103,7 @@ struct ShopToVisitListView: View {
             .accessibilityHint("このお店のラーメンを記録するかを選べます")
 
             Button {
+                guard !isBeingCheckedOff else { return }
                 viewModel.startRenaming(shop)
             } label: {
                 Text(storeName)
@@ -123,12 +128,13 @@ struct ShopToVisitListView: View {
     }
 
     /// 「記録せずに消す」を選んだとき。消したことが分かるように、○ をチェックの印に変えて少し見せてから、行を消す。
-    /// 消せなかったときは、○ に戻して知らせる
+    /// 消せなかったときは、知らせる
     private func checkOffAndDelete(_ shop: ShopToVisit) {
-        guard !shopIDsBeingCheckedOff.contains(shop.id) else { return }
+        let shopID = shop.objectID
+        guard !shopIDsBeingCheckedOff.contains(shopID) else { return }
 
         withAnimation {
-            _ = shopIDsBeingCheckedOff.insert(shop.id)
+            _ = shopIDsBeingCheckedOff.insert(shopID)
         }
         Task {
             try? await Task.sleep(for: Layout.checkedOffDisplayDuration)
@@ -136,7 +142,7 @@ struct ShopToVisitListView: View {
             withAnimation {
                 delete(shop)
             }
-            shopIDsBeingCheckedOff.remove(shop.id)
+            shopIDsBeingCheckedOff.remove(shopID)
         }
     }
 
