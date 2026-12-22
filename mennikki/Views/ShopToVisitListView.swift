@@ -10,21 +10,15 @@ import SwiftUI
 /// - ナビゲーションバー: 行きたいお店を足す＋ボタン
 ///
 /// ＋ボタンと店名を押すと店名を入れるシートを、左にスワイプすると削除のボタンを、チェックを押すと記録するかを聞く窓を出す。
-/// 取り出しと保存は ShopToVisitListViewModel が受け持つ。この画面は、表示と、シートと窓の出し入れだけを行う。
+/// 取り出しと保存、店名を入れるシートの開け閉めと入れた文字は、ShopToVisitListViewModel が受け持つ。
+/// この画面は、表示と、シートと窓の出し入れだけを行う。
 /// 新規記録の画面を開くことは、この画面を入れている RecordTabsView が受け持つ
 struct ShopToVisitListView: View {
 
-    let viewModel: ShopToVisitListViewModel
+    @Bindable var viewModel: ShopToVisitListViewModel
     /// チェックを押して「記録する」を選んだとき
     let onRecord: (ShopToVisit) -> Void
 
-    /// 追加のシートに入っている文字。追加できたときだけ空にする（キャンセルのあとに開き直しても、打ち直さずに済むように）
-    @State private var newStoreNameText = ""
-    /// 店名を直すシートに入っている文字
-    @State private var renamedStoreNameText = ""
-    @State private var isShowingAddSheet = false
-    /// 店名を直しているお店
-    @State private var shopToRename: ShopToVisit?
     /// チェックを押したお店。記録するかを聞いている
     @State private var checkedShop: ShopToVisit?
     /// 削除してよいかを聞いているお店
@@ -49,7 +43,7 @@ struct ShopToVisitListView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button(action: startAdding) {
+                    Button(action: viewModel.startAdding) {
                         Image(systemName: "plus")
                     }
                     // iOS 26 のバーのボタンは、アクセントカラーでは色が付かず黒になるので、ここで色を決める
@@ -105,7 +99,7 @@ struct ShopToVisitListView: View {
             .accessibilityHint("このお店のラーメンを記録するかを選べます")
 
             Button {
-                startRenaming(shop)
+                viewModel.startRenaming(shop)
             } label: {
                 Text(storeName)
                     .font(.appStoreName)
@@ -121,34 +115,6 @@ struct ShopToVisitListView: View {
     }
 
     // MARK: - 追加・編集・削除
-
-    private func startAdding() {
-        isShowingAddSheet = true
-    }
-
-    private func startRenaming(_ shop: ShopToVisit) {
-        renamedStoreNameText = shop.storeName ?? ""
-        shopToRename = shop
-    }
-
-    /// 追加できたら、シートを閉じて、入れた文字を消す。追加できなかったときは、シートが知らせる
-    private func addShop() -> ShopToVisitListViewModel.SaveResult {
-        let result = viewModel.add(storeName: newStoreNameText)
-        if result == .saved {
-            newStoreNameText = ""
-            isShowingAddSheet = false
-        }
-        return result
-    }
-
-    /// 直せたら、シートを閉じる。直せなかったときは、シートが知らせる
-    private func rename(_ shop: ShopToVisit) -> ShopToVisitListViewModel.SaveResult {
-        let result = viewModel.rename(shop, to: renamedStoreNameText)
-        if result == .saved {
-            shopToRename = nil
-        }
-        return result
-    }
 
     private func delete(_ shop: ShopToVisit) {
         if !viewModel.delete(shop) {
@@ -202,21 +168,23 @@ private extension ShopToVisitListView {
     /// 店名を入れるシート（追加と編集）を付ける
     func withStoreNameSheets(_ content: some View) -> some View {
         content
-            .sheet(isPresented: $isShowingAddSheet) {
-                ShopNameSheet(
-                    title: "行きたいお店を追加",
-                    saveButtonTitle: "追加する",
-                    storeName: $newStoreNameText,
-                    onSave: addShop
-                )
-            }
-            .sheet(item: $shopToRename) { shop in
-                ShopNameSheet(
-                    title: "店名を編集",
-                    saveButtonTitle: "保存する",
-                    storeName: $renamedStoreNameText,
-                    onSave: { rename(shop) }
-                )
+            .sheet(item: $viewModel.nameSheet, onDismiss: viewModel.nameSheetDidDismiss) { nameSheet in
+                switch nameSheet {
+                case .add:
+                    ShopNameSheet(
+                        title: "行きたいお店を追加",
+                        saveButtonTitle: "追加する",
+                        storeName: $viewModel.newStoreNameText,
+                        onSave: viewModel.saveNameSheet
+                    )
+                case .rename:
+                    ShopNameSheet(
+                        title: "店名を編集",
+                        saveButtonTitle: "保存する",
+                        storeName: $viewModel.renamedStoreNameText,
+                        onSave: viewModel.saveNameSheet
+                    )
+                }
             }
     }
 

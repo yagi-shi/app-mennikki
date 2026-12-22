@@ -9,9 +9,8 @@ import SwiftUI
 /// - 上: キャンセルのボタンと題
 /// - 中央: 店名の入力欄と、保存のボタン（新規記録の画面の保存ボタンと同じ見た目）
 ///
-/// 店名の確かめと保存は、このシートを出す ShopToVisitListView が ShopToVisitListViewModel に頼む。
-/// このシートは、入力の受け渡しと、保存しなかったことを知らせる窓だけを受け持つ。
-/// 保存できたときにシートを閉じるのも、このシートを出す画面が受け持つ
+/// 店名の確かめと保存、保存できたときにシートを閉じることは、ShopToVisitListViewModel が受け持つ。
+/// このシートは、入力の受け渡しと、保存しなかったことを知らせる窓だけを受け持つ
 struct ShopNameSheet: View {
 
     /// 「行きたいお店を追加」「店名を編集」
@@ -19,8 +18,8 @@ struct ShopNameSheet: View {
     /// 「追加する」「保存する」
     let saveButtonTitle: String
     @Binding var storeName: String
-    /// 保存のボタンを押したとき。保存した結果を返す
-    let onSave: () -> ShopToVisitListViewModel.SaveResult
+    /// 保存のボタンを押したとき。保存した結果を返す。シートがもう閉じていて、何もしなかったときは nil
+    let onSave: () -> ShopToVisitListViewModel.SaveResult?
 
     @Environment(\.dismiss) private var dismiss
     @FocusState private var isStoreNameFocused: Bool
@@ -99,7 +98,7 @@ struct ShopNameSheet: View {
     /// 文言は、記録の登録・編集画面と同じ
     private func save() {
         switch onSave() {
-        case .saved:
+        case .saved, nil:
             break
         case .invalid(let error):
             showAlert(title: "エラー", message: error.message)
