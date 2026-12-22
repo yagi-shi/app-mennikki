@@ -18,8 +18,10 @@ struct ShopToVisitListView: View {
     /// チェックを押して「記録する」を選んだとき
     let onRecord: (ShopToVisit) -> Void
 
-    /// 店名を入れる窓（追加と編集で使う）に入っている文字
-    @State private var storeNameText = ""
+    /// 追加の窓に入っている文字。追加できたときだけ空にする（エラーやキャンセルのあとに開き直しても、打ち直さずに済むように）
+    @State private var newStoreNameText = ""
+    /// 店名を直す窓に入っている文字
+    @State private var renamedStoreNameText = ""
     @State private var isShowingAddAlert = false
     /// 店名を直しているお店
     @State private var shopToRename: ShopToVisit?
@@ -117,21 +119,24 @@ struct ShopToVisitListView: View {
     // MARK: - 追加・編集・削除
 
     private func startAdding() {
-        storeNameText = ""
         isShowingAddAlert = true
     }
 
     private func startRenaming(_ shop: ShopToVisit) {
-        storeNameText = shop.storeName ?? ""
+        renamedStoreNameText = shop.storeName ?? ""
         shopToRename = shop
     }
 
     private func addShop() {
-        showAlert(for: viewModel.add(storeName: storeNameText))
+        let result = viewModel.add(storeName: newStoreNameText)
+        if result == .saved {
+            newStoreNameText = ""
+        }
+        showAlert(for: result)
     }
 
     private func rename(_ shop: ShopToVisit) {
-        showAlert(for: viewModel.rename(shop, to: storeNameText))
+        showAlert(for: viewModel.rename(shop, to: renamedStoreNameText))
     }
 
     private func delete(_ shop: ShopToVisit) {
@@ -179,12 +184,12 @@ private extension ShopToVisitListView {
     func withStoreNameAlerts(_ content: some View) -> some View {
         content
             .alert("行きたいお店を追加", isPresented: $isShowingAddAlert) {
-                TextField("店名", text: $storeNameText)
+                TextField("店名", text: $newStoreNameText)
                 Button("キャンセル", role: .cancel) {}
                 Button("追加", action: addShop)
             }
             .alert("店名を編集", isPresented: isPresenting($shopToRename), presenting: shopToRename) { shop in
-                TextField("店名", text: $storeNameText)
+                TextField("店名", text: $renamedStoreNameText)
                 Button("キャンセル", role: .cancel) {}
                 Button("保存") { rename(shop) }
             }
