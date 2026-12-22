@@ -7,8 +7,8 @@ import SwiftUI
 import CoreData
 import StoreKit
 
-/// 記録とお気に入りのタブ。
-/// タブごとに、一覧から詳細画面へ進む道のり（NavigationStack）と、全画面で開く登録・編集画面を持つ。
+/// 記録、お気に入り、行きたいお店のタブ。
+/// タブごとに、一覧から詳細画面へ進む道のり（NavigationStack）と、全画面で開く登録・編集画面を持つ（行きたいお店のタブは、詳細画面へは進まない）。
 /// どの画面を開いているかは RecordTabNavigation が受け持つ。この View は、その状態に合わせて画面を出す。
 /// 選んでいるタブの色は、アプリのアクセントカラー（アセットカタログの AccentColor）で決まる。
 /// タブに tint を付けると、iOS 26 で、中の画面のアラートや選択肢のボタンまで赤になるので、付けない
@@ -25,6 +25,10 @@ struct RecordTabsView: View {
             }
             Tab("お気に入り", systemImage: "heart.fill") {
                 FavoriteListTab(dataManager: dataManager)
+                    .appTabBar()
+            }
+            Tab("行きたい", systemImage: "checklist") {
+                ShopToVisitListTab(dataManager: dataManager)
                     .appTabBar()
             }
         }
@@ -95,6 +99,33 @@ private struct FavoriteListTab: View {
             }
             .appNavigationBar()
             .recordDetailDestination(navigation: navigation, dataManager: dataManager)
+        }
+        .recordEditor(navigation: navigation, dataManager: dataManager)
+    }
+}
+
+/// 行きたいお店のタブ。チェックで「記録する」を選んだお店から、新規記録の画面を開く
+private struct ShopToVisitListTab: View {
+
+    let dataManager: CoreDataManager
+    @State private var viewModel: ShopToVisitListViewModel
+    @State private var navigation = RecordTabNavigation()
+
+    init(dataManager: CoreDataManager) {
+        self.dataManager = dataManager
+        // 記録のタブ（RecordListTab）と同じく、最初に描く前に読んでおく
+        let viewModel = ShopToVisitListViewModel(dataManager: dataManager)
+        viewModel.load()
+        _viewModel = State(initialValue: viewModel)
+    }
+
+    var body: some View {
+        NavigationStack {
+            ShopToVisitListView(
+                viewModel: viewModel,
+                onRecord: navigation.showNewRecordEditor(for:)
+            )
+            .appNavigationBar()
         }
         .recordEditor(navigation: navigation, dataManager: dataManager)
     }
@@ -180,6 +211,8 @@ private struct RecordEditorScreen: View {
             _viewModel = State(initialValue: AddRecordViewModel(dataManager: dataManager))
         case .edit(let record):
             _viewModel = State(initialValue: AddRecordViewModel(recordToEdit: record, dataManager: dataManager))
+        case .newRecordForVisitedShop(let shop):
+            _viewModel = State(initialValue: AddRecordViewModel(visitedShop: shop, dataManager: dataManager))
         }
     }
 

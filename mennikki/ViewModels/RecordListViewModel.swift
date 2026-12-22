@@ -211,12 +211,3 @@ final class RecordListViewModel {
         return Prefecture.allCases.filter { registeredRawValues.contains($0.rawValue) }
     }
 }
-
-/// NSFetchedResultsController の「中身が変わった」という知らせを、クロージャに渡す
-private final class FetchedResultsChangeReceiver: NSObject, NSFetchedResultsControllerDelegate {
-    var onChange: (() -> Void)?
-
-    func controllerDidChangeContent(_ controller: NSFetchedResultsController<NSFetchRequestResult>) {
-        onChange?()
-    }
-}

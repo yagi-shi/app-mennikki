@@ -5,33 +5,15 @@
 
 import SwiftUI
 
-/// 一覧に出す記録がないときの表示（アイコン、見出し、説明）。記録一覧とお気に入り一覧で使う。
-/// 画面の上下のバーにかかわらず、画面の真ん中より少し上に出す
+/// 一覧に出す記録がないときの表示。記録一覧とお気に入り一覧で使う。
+/// 見た目は EmptyStateView が受け持ち、ここでは、空のときの表示の種類ごとのアイコンと文言を決める
 struct RecordListEmptyStateView: View {
 
     let emptyState: RecordListViewModel.EmptyState
 
     var body: some View {
         let content = Self.content(for: emptyState)
-        VStack(spacing: Layout.spacing) {
-            Image(systemName: content.iconName)
-                .font(.system(size: Layout.iconSize))
-                .foregroundStyle(Color.appSecondaryText)
-            Text(content.title)
-                .font(.appEmptyStateTitle)
-                .foregroundStyle(Color.appText)
-                .lineLimit(1)
-            Text(content.subtitle)
-                .font(.appBody)
-                .foregroundStyle(Color.appSecondaryText)
-                .multilineTextAlignment(.center)
-        }
-        .padding(.horizontal, Layout.horizontalPadding)
-        .offset(y: Layout.verticalOffset)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .ignoresSafeArea()
-        // 検索欄など、後ろにある部品を押せるようにする
-        .allowsHitTesting(false)
+        EmptyStateView(iconName: content.iconName, title: content.title, subtitle: content.subtitle)
     }
 
     /// 空のときの表示の種類ごとの、アイコン（SF Symbols 名）と文言
@@ -46,14 +28,5 @@ struct RecordListEmptyStateView: View {
         case .noFavorites:
             return ("heart.circle", "お気に入りがありません", "気に入ったラーメンを記録してみましょう！")
         }
-    }
-
-    private enum Layout {
-        // SF Symbols のアイコンの大きさ。移行前の UIKit の画面と同じく、「テキストサイズ」の設定では変えない
-        static let iconSize: CGFloat = 80
-        static let spacing: CGFloat = 16
-        static let horizontalPadding: CGFloat = 32
-        /// 画面の真ん中から、上にずらす距離
-        static let verticalOffset: CGFloat = -50
     }
 }
