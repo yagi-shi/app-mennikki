@@ -9,8 +9,8 @@ import SwiftUI
 /// - 中央: 行きたいお店の一覧（左にチェックのボタン、右に店名）か、1 件もないときの表示
 /// - ナビゲーションバー: 行きたいお店を足す＋ボタン
 ///
-/// 店名を押すと店名を直す窓を、左にスワイプすると削除のボタンを、チェックを押すと記録するかを聞く窓を出す。
-/// 取り出しと保存は ShopToVisitListViewModel が受け持つ。この画面は、表示と、窓の出し入れだけを行う。
+/// ＋ボタンと店名を押すと店名を入れるシートを、左にスワイプすると削除のボタンを、チェックを押すと記録するかを聞く窓を出す。
+/// 取り出しと保存は ShopToVisitListViewModel が受け持つ。この画面は、表示と、シートと窓の出し入れだけを行う。
 /// 新規記録の画面を開くことは、この画面を入れている RecordTabsView が受け持つ
 struct ShopToVisitListView: View {
 
@@ -18,26 +18,21 @@ struct ShopToVisitListView: View {
     /// チェックを押して「記録する」を選んだとき
     let onRecord: (ShopToVisit) -> Void
 
-    /// 追加の窓に入っている文字。追加できたときだけ空にする（エラーやキャンセルのあとに開き直しても、打ち直さずに済むように）
+    /// 追加のシートに入っている文字。追加できたときだけ空にする（キャンセルのあとに開き直しても、打ち直さずに済むように）
     @State private var newStoreNameText = ""
-    /// 店名を直す窓に入っている文字
+    /// 店名を直すシートに入っている文字
     @State private var renamedStoreNameText = ""
-    @State private var isShowingAddAlert = false
+    @State private var isShowingAddSheet = false
     /// 店名を直しているお店
     @State private var shopToRename: ShopToVisit?
     /// チェックを押したお店。記録するかを聞いている
     @State private var checkedShop: ShopToVisit?
     /// 削除してよいかを聞いているお店
     @State private var shopToDelete: ShopToVisit?
-    @State private var alertContent: AlertContent?
-
-    private struct AlertContent {
-        let title: String
-        let message: String
-    }
+    @State private var isShowingDeleteError = false
 
     var body: some View {
-        // 式が長いと型を決めるのに時間がかかりすぎるので、画面と窓（アラート）を分けて組み立てる
+        // 式が長いと型を決めるのに時間がかかりすぎるので、画面と、シート・窓（アラート）を分けて組み立てる
         let screen = shopList
             .overlay {
                 if viewModel.shops.isEmpty {
@@ -60,7 +55,7 @@ struct ShopToVisitListView: View {
                     .accessibilityLabel("行きたいお店を追加")
                 }
             }
-        withConfirmationAlerts(withStoreNameAlerts(screen))
+        withConfirmationAlerts(withStoreNameSheets(screen))
     }
 
     private var shopList: some View {
@@ -119,7 +114,7 @@ struct ShopToVisitListView: View {
     // MARK: - 追加・編集・削除
 
     private func startAdding() {
-        isShowingAddAlert = true
+        isShowingAddSheet = true
     }
 
     private func startRenaming(_ shop: ShopToVisit) {
@@ -127,33 +122,28 @@ struct ShopToVisitListView: View {
         shopToRename = shop
     }
 
-    private func addShop() {
+    /// 追加できたら、シートを閉じて、入れた文字を消す。追加できなかったときは、シートが知らせる
+    private func addShop() -> ShopToVisitListViewModel.SaveResult {
         let result = viewModel.add(storeName: newStoreNameText)
         if result == .saved {
             newStoreNameText = ""
+            isShowingAddSheet = false
         }
-        showAlert(for: result)
+        return result
     }
 
-    private func rename(_ shop: ShopToVisit) {
-        showAlert(for: viewModel.rename(shop, to: renamedStoreNameText))
+    /// 直せたら、シートを閉じる。直せなかったときは、シートが知らせる
+    private func rename(_ shop: ShopToVisit) -> ShopToVisitListViewModel.SaveResult {
+        let result = viewModel.rename(shop, to: renamedStoreNameText)
+        if result == .saved {
+            shopToRename = nil
+        }
+        return result
     }
 
     private func delete(_ shop: ShopToVisit) {
         if !viewModel.delete(shop) {
-            alertContent = AlertContent(title: "エラー", message: "行きたいお店の削除に失敗しました")
-        }
-    }
-
-    /// 保存しなかったときと、保存できなかったときに、そのことを知らせる。文言は、記録の登録・編集画面と同じ
-    private func showAlert(for result: ShopToVisitListViewModel.SaveResult) {
-        switch result {
-        case .saved:
-            break
-        case .invalid(let error):
-            alertContent = AlertContent(title: "エラー", message: error.message)
-        case .failed:
-            alertContent = AlertContent(title: "保存エラー", message: "データの保存に失敗しました。空き容量を確認してください。")
+            isShowingDeleteError = true
         }
     }
 
@@ -176,26 +166,32 @@ struct ShopToVisitListView: View {
     }
 }
 
-// MARK: - 窓（アラート）
+// MARK: - シートと窓（アラート）
 
 private extension ShopToVisitListView {
 
-    /// 店名を入れる窓（追加と編集）を付ける
-    func withStoreNameAlerts(_ content: some View) -> some View {
+    /// 店名を入れるシート（追加と編集）を付ける
+    func withStoreNameSheets(_ content: some View) -> some View {
         content
-            .alert("行きたいお店を追加", isPresented: $isShowingAddAlert) {
-                TextField("店名", text: $newStoreNameText)
-                Button("キャンセル", role: .cancel) {}
-                Button("追加", action: addShop)
+            .sheet(isPresented: $isShowingAddSheet) {
+                ShopNameSheet(
+                    title: "行きたいお店を追加",
+                    saveButtonTitle: "追加する",
+                    storeName: $newStoreNameText,
+                    onSave: addShop
+                )
             }
-            .alert("店名を編集", isPresented: isPresenting($shopToRename), presenting: shopToRename) { shop in
-                TextField("店名", text: $renamedStoreNameText)
-                Button("キャンセル", role: .cancel) {}
-                Button("保存") { rename(shop) }
+            .sheet(item: $shopToRename) { shop in
+                ShopNameSheet(
+                    title: "店名を編集",
+                    saveButtonTitle: "保存する",
+                    storeName: $renamedStoreNameText,
+                    onSave: { rename(shop) }
+                )
             }
     }
 
-    /// 記録するか、削除してよいかを聞く窓と、うまくいかなかったことを知らせる窓を付ける
+    /// 記録するか、削除してよいかを聞く窓と、消せなかったことを知らせる窓を付ける
     func withConfirmationAlerts(_ content: some View) -> some View {
         content
             .alert("このラーメンを記録しますか？", isPresented: isPresenting($checkedShop), presenting: checkedShop) { shop in
@@ -211,10 +207,10 @@ private extension ShopToVisitListView {
             } message: { _ in
                 Text("この操作は取り消せません")
             }
-            .alert(alertContent?.title ?? "", isPresented: isPresenting($alertContent), presenting: alertContent) { _ in
+            .alert("エラー", isPresented: $isShowingDeleteError) {
                 Button("OK") {}
-            } message: { content in
-                Text(content.message)
+            } message: {
+                Text("行きたいお店の削除に失敗しました")
             }
     }
 }
