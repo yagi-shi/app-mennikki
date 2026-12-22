@@ -8,7 +8,7 @@ import Foundation
 import CoreData
 @testable import mennikki
 
-/// ShopToVisitListViewModel のテスト。行きたいお店の一覧、追加、店名の変更、削除を確かめる。
+/// ShopToVisitListViewModel のテスト。行きたいお店の一覧、追加、店名の変更、店名を入れるシートの開け閉め、削除を確かめる。
 /// インメモリのストアを使い、端末上の実データには書き込まない
 @MainActor
 struct ShopToVisitListViewModelTests {
@@ -107,6 +107,109 @@ struct ShopToVisitListViewModelTests {
 
         #expect(viewModel.rename(shop, to: "   ") == .invalid(.empty))
         #expect(viewModel.rename(shop, to: String(repeating: "あ", count: 101)) == .invalid(.tooLong))
+
+        #expect(storeNames(of: viewModel) == ["麺屋 鈴木"])
+    }
+
+    // MARK: - 店名を入れるシート
+
+    @Test("＋を押すと追加のシートを開き、店名を押すと、今の店名を入れて、店名を直すシートを開く")
+    func startingOpensNameSheet() throws {
+        let viewModel = makeLoadedViewModel()
+        viewModel.startAdding()
+        #expect(viewModel.nameSheet == .add)
+        viewModel.nameSheet = nil
+
+        #expect(viewModel.add(storeName: "麺屋 鈴木") == .saved)
+        let shop = try #require(viewModel.shops.first)
+        viewModel.startRenaming(shop)
+
+        #expect(viewModel.nameSheet == .rename(shop))
+        #expect(viewModel.renamedStoreNameText == "麺屋 鈴木")
+    }
+
+    @Test("シートを開いている間に、ほかのシートを開く指示を受けても、開き直さない")
+    func startingWhileOpenKeepsCurrentSheet() throws {
+        let viewModel = makeLoadedViewModel()
+        #expect(viewModel.add(storeName: "麺屋 鈴木") == .saved)
+        let shop = try #require(viewModel.shops.first)
+        viewModel.startAdding()
+
+        viewModel.startRenaming(shop)
+
+        #expect(viewModel.nameSheet == .add)
+        #expect(viewModel.renamedStoreNameText == "")
+    }
+
+    @Test("追加のシートで追加できたら、シートを閉じる。入れた文字は、閉じ終わってから消す（閉じる途中に、欄が空に見えないように）")
+    func savingAddSheetClosesSheetAndClearsTextAfterDismiss() {
+        let viewModel = makeLoadedViewModel()
+        viewModel.startAdding()
+        viewModel.newStoreNameText = "麺屋 鈴木"
+
+        #expect(viewModel.saveNameSheet() == .saved)
+
+        #expect(storeNames(of: viewModel) == ["麺屋 鈴木"])
+        #expect(viewModel.nameSheet == nil)
+        #expect(viewModel.newStoreNameText == "麺屋 鈴木")
+
+        viewModel.nameSheetDidDismiss()
+        #expect(viewModel.newStoreNameText == "")
+    }
+
+    @Test("追加のシートで、店名が決まりに合わないときは、シートを開いたまま、入れた文字を残す")
+    func invalidAddSheetKeepsSheetAndText() {
+        let viewModel = makeLoadedViewModel()
+        let tooLongStoreName = String(repeating: "麺", count: 101)
+        viewModel.startAdding()
+        viewModel.newStoreNameText = tooLongStoreName
+
+        #expect(viewModel.saveNameSheet() == .invalid(.tooLong))
+
+        #expect(viewModel.nameSheet == .add)
+        #expect(viewModel.newStoreNameText == tooLongStoreName)
+        #expect(viewModel.shops.isEmpty)
+    }
+
+    @Test("追加のシートをキャンセルで閉じたときは、入れた文字を残し、次に開いたときに使う")
+    func cancellingAddSheetKeepsText() {
+        let viewModel = makeLoadedViewModel()
+        viewModel.startAdding()
+        viewModel.newStoreNameText = "麺屋 鈴木"
+
+        // キャンセルのボタンと、シートを下に動かして閉じたときは、シートが nameSheet を nil にする
+        viewModel.nameSheet = nil
+        viewModel.nameSheetDidDismiss()
+
+        #expect(viewModel.newStoreNameText == "麺屋 鈴木")
+        #expect(viewModel.shops.isEmpty)
+    }
+
+    @Test("店名を直すシートで保存できたら、店名が変わり、シートを閉じる。追加のシートの文字は変わらない")
+    func savingRenameSheetRenamesAndClosesSheet() throws {
+        let viewModel = makeLoadedViewModel()
+        #expect(viewModel.add(storeName: "麺屋 鈴木") == .saved)
+        let shop = try #require(viewModel.shops.first)
+        viewModel.newStoreNameText = "追加しかけの店"
+        viewModel.startRenaming(shop)
+        viewModel.renamedStoreNameText = "麺屋 鈴木 本店"
+
+        #expect(viewModel.saveNameSheet() == .saved)
+        viewModel.nameSheetDidDismiss()
+
+        #expect(storeNames(of: viewModel) == ["麺屋 鈴木 本店"])
+        #expect(viewModel.nameSheet == nil)
+        #expect(viewModel.newStoreNameText == "追加しかけの店")
+    }
+
+    @Test("シートを閉じたあとに、保存のボタンがもう一度届いても（閉じる途中に押したとき）、何もしない")
+    func savingAfterSheetClosedDoesNothing() {
+        let viewModel = makeLoadedViewModel()
+        viewModel.startAdding()
+        viewModel.newStoreNameText = "麺屋 鈴木"
+        #expect(viewModel.saveNameSheet() == .saved)
+
+        #expect(viewModel.saveNameSheet() == nil)
 
         #expect(storeNames(of: viewModel) == ["麺屋 鈴木"])
     }
