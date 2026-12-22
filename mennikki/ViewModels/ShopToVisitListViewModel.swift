@@ -151,18 +151,18 @@ final class ShopToVisitListViewModel {
     /// 保存しなかったときと、保存できなかったときは、シートと入れた文字を残す
     /// - Returns: 保存した結果。シートがもう閉じているとき（閉じる途中に、もう一度押されたとき）は、何もせずに nil
     func saveNameSheet() -> SaveResult? {
-        guard let nameSheet else { return nil }
+        guard let openSheet = nameSheet else { return nil }
 
         let result: SaveResult
-        switch nameSheet {
+        switch openSheet {
         case .add:
             result = add(storeName: newStoreNameText)
         case .rename(let shop):
             result = rename(shop, to: renamedStoreNameText)
         }
         if result == .saved {
-            shouldClearNewStoreNameTextOnDismiss = (nameSheet == .add)
-            self.nameSheet = nil
+            shouldClearNewStoreNameTextOnDismiss = (openSheet == .add)
+            nameSheet = nil
         }
         return result
     }
