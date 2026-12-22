@@ -113,7 +113,7 @@ struct ShopToVisitListView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityHint("店名を直せます")
+            .accessibilityHint("店舗名を直せます")
         }
         // チェックの印を見せてから消すまでの間に、もう一度チェックを押したり、店名を直したりできないようにする
         .allowsHitTesting(!isBeingCheckedOff)
@@ -185,7 +185,7 @@ private extension ShopToVisitListView {
                     )
                 case .rename:
                     ShopNameSheet(
-                        title: "店名を編集",
+                        title: "店舗名を編集",
                         saveButtonTitle: "保存する",
                         storeName: $viewModel.renamedStoreNameText,
                         onSave: viewModel.saveNameSheet

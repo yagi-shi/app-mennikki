@@ -13,7 +13,7 @@ import SwiftUI
 /// このシートは、入力の受け渡しと、保存しなかったことを知らせる窓だけを受け持つ
 struct ShopNameSheet: View {
 
-    /// 「行きたいお店を追加」「店名を編集」
+    /// 「行きたいお店を追加」「店舗名を編集」
     let title: String
     /// 「追加する」「保存する」
     let saveButtonTitle: String
@@ -67,12 +67,12 @@ struct ShopNameSheet: View {
     private var storeNameField: some View {
         let shape = RoundedRectangle(cornerRadius: Layout.fieldCornerRadius)
         // 見た目は、新規記録の画面の入力欄と同じにする（白い背景、角丸、入力している間は青い枠）
-        return TextField("店名を入力", text: $storeName)
+        return TextField("店舗名を入力", text: $storeName)
             .font(.appBody)
             .focused($isStoreNameFocused)
             .submitLabel(.done)
             .onSubmit(save)
-            .accessibilityLabel("店名")
+            .accessibilityLabel("店舗名")
             .padding(.horizontal, Layout.fieldHorizontalPadding)
             .frame(height: Layout.fieldHeight)
             .background(Color.white, in: shape)
