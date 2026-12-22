@@ -29,6 +29,8 @@ struct ShopToVisitListView: View {
     @State private var checkedShop: ShopToVisit?
     /// 削除してよいかを聞いているお店
     @State private var shopToDelete: ShopToVisit?
+    /// 「記録せずに消す」を選んだお店。チェックの印を見せてから消すので、消すまでの間は、チェックの印を出して、押せなくする
+    @State private var shopIDsBeingCheckedOff: Set<ShopToVisit.ID> = []
     @State private var isShowingDeleteError = false
 
     var body: some View {
@@ -65,6 +67,8 @@ struct ShopToVisitListView: View {
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                         // ここではまだ消さず、確認を出してから消すので、すぐに消すことを表す role（destructive）は付けず、色だけを付ける
                         Button {
+                            // チェックの印を見せてから消そうとしているお店は、もう消すので、聞かない
+                            guard !shopIDsBeingCheckedOff.contains(shop.id) else { return }
                             shopToDelete = shop
                         } label: {
                             Label("削除", systemImage: "trash")
@@ -82,13 +86,16 @@ struct ShopToVisitListView: View {
 
     private func row(for shop: ShopToVisit) -> some View {
         let storeName = shop.storeName ?? ""
+        let isBeingCheckedOff = shopIDsBeingCheckedOff.contains(shop.id)
         return HStack(spacing: Layout.rowSpacing) {
             Button {
                 checkedShop = shop
             } label: {
-                Image(systemName: "circle")
+                Image(systemName: isBeingCheckedOff ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: Layout.checkIconSize, weight: .medium))
                     .foregroundStyle(Color.appPrimary)
+                    // ○ からチェックの印に変えるときに、印を入れ替える動きを付ける
+                    .contentTransition(.symbolEffect(.replace))
                     .frame(width: Layout.checkTapSize, height: Layout.checkTapSize)
                     .contentShape(Rectangle())
             }
@@ -109,6 +116,8 @@ struct ShopToVisitListView: View {
             .buttonStyle(.plain)
             .accessibilityHint("店名を直せます")
         }
+        // チェックの印を見せてから消すまでの間に、もう一度チェックを押したり、店名を直したりできないようにする
+        .allowsHitTesting(!isBeingCheckedOff)
     }
 
     // MARK: - 追加・編集・削除
@@ -147,6 +156,24 @@ struct ShopToVisitListView: View {
         }
     }
 
+    /// 「記録せずに消す」を選んだとき。消したことが分かるように、○ をチェックの印に変えて少し見せてから、行を消す。
+    /// 消せなかったときは、○ に戻して知らせる
+    private func checkOffAndDelete(_ shop: ShopToVisit) {
+        guard !shopIDsBeingCheckedOff.contains(shop.id) else { return }
+
+        withAnimation {
+            _ = shopIDsBeingCheckedOff.insert(shop.id)
+        }
+        Task {
+            try? await Task.sleep(for: Layout.checkedOffDisplayDuration)
+            // 消すと、一覧（ShopToVisitListViewModel の shops）がすぐに変わるので、行が消える動きを付ける
+            withAnimation {
+                delete(shop)
+            }
+            shopIDsBeingCheckedOff.remove(shop.id)
+        }
+    }
+
     /// 値があるときに窓を出し、窓を閉じたら値を消す
     private func isPresenting<Item>(_ item: Binding<Item?>) -> Binding<Bool> {
         Binding(
@@ -163,6 +190,8 @@ struct ShopToVisitListView: View {
         static let checkIconSize: CGFloat = 24
         /// チェックのボタンを押せる範囲。Apple の勧める、押せるものの最小の大きさ（44 ポイント）にする
         static let checkTapSize: CGFloat = 44
+        /// 「記録せずに消す」を選んでから、チェックの印を見せて、行を消すまでの時間
+        static let checkedOffDisplayDuration: Duration = .seconds(0.5)
     }
 }
 
@@ -196,7 +225,7 @@ private extension ShopToVisitListView {
         content
             .alert("このラーメンを記録しますか？", isPresented: isPresenting($checkedShop), presenting: checkedShop) { shop in
                 Button("記録する") { onRecord(shop) }
-                Button("記録せずに消す", role: .destructive) { delete(shop) }
+                Button("記録せずに消す", role: .destructive) { checkOffAndDelete(shop) }
                 Button("やめる", role: .cancel) {}
             } message: { shop in
                 Text(shop.storeName ?? "")
