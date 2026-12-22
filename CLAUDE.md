@@ -34,7 +34,7 @@
 #### SwiftUI の画面
 - 画面は SwiftUI で作る
 - 画面の View は、表示と画面の移動だけを受け持つ。記録の読み書きや、画面に出す値の組み立ては、ViewModel やモデルの型に置く
-- 画面の移動の状態（今どの画面を開いているか）は、View の外の型（`RecordTabNavigation`）に置き、テストする
+- 画面の移動の状態（今どの画面を開いているか）は、View の外の型（`RecordTabNavigation`。行きたいお店の店名を入れるシートは `ShopToVisitListViewModel`）に置き、テストする
 - 余白や大きさの数値は、View の中の定数（例: `private enum Layout`）にまとめ、マジックナンバーを避ける
 
 ### 2. Core Data
