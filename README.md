@@ -142,7 +142,7 @@ flowchart TD
 
 #### 🔥 優先度高
 - [X] Xcode Cloud で、PR ごとに自動テストを動かす
-- [ ] MVC->MVVMに変更する（#26）
+- [X] MVC->MVVMに変更する（#26）
 - [X] UIKit->SwiftUIに変更する（#27）
 
 #### 🌱 優先度低
