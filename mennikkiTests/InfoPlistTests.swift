@@ -30,6 +30,21 @@ struct InfoPlistTests {
         ])
     }
 
+    @Test("アプリが対応する最も古い iOS が 18.0 になっている")
+    func minimumOSVersionIs18() {
+        let minimumOSVersion = Bundle.main.object(forInfoDictionaryKey: "MinimumOSVersion") as? String
+
+        #expect(minimumOSVersion == "18.0")
+    }
+
+    @Test("アプリのアクセントカラーに、アセットカタログの AccentColor を使う設定になっている")
+    func accentColorNameIsAccentColor() {
+        // ビルドの設定（ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME）が消えると、色の定義が残っていても、アプリの色が青に戻るため
+        let accentColorName = Bundle.main.object(forInfoDictionaryKey: "NSAccentColorName") as? String
+
+        #expect(accentColorName == "AccentColor")
+    }
+
     // MARK: - Helper Methods
 
     /// アプリ本体の Info.plist を、端末の種類による読み替えをせずにそのまま読む

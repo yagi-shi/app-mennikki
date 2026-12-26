@@ -21,10 +21,17 @@ class CoreDataManager {
     /// ストアをメモリ上に作るかどうか
     private let inMemory: Bool
 
-    /// - Parameter inMemory: true の場合、ストアをメモリ上に作り、端末には保存しない（テスト用）。
-    ///   アプリ本体は `shared` を使う
-    init(inMemory: Bool) {
+    /// ストアの保存先。nil のときは、Core Data の既定の場所（アプリ本体の保存先）を使う
+    private let storeURL: URL?
+
+    /// - Parameters:
+    ///   - inMemory: true の場合、ストアをメモリ上に作り、端末には保存しない（テスト用）。
+    ///     アプリ本体は `shared` を使う
+    ///   - storeURL: ストアの保存先（テスト用）。開けなかったときの動きを、本番の保存先を使わずに確かめるために使う。
+    ///     `inMemory` が true のときは使わない。省くと、アプリ本体と同じ既定の場所になる
+    init(inMemory: Bool, storeURL: URL? = nil) {
         self.inMemory = inMemory
+        self.storeURL = storeURL
     }
 
     // MARK: - Core Data Stack
@@ -33,7 +40,9 @@ class CoreDataManager {
     private static let modelName = "mennikki"
 
     /// 全インスタンスで共有するデータモデル。
-    /// コンテナごとに読み込むと Record のエンティティ定義が重複し、Core Data が一意に特定できなくなる
+    /// コンテナごとに読み込むと Record のエンティティ定義が重複し、Core Data が一意に特定できなくなる。
+    /// データの形は版を分けていて（mennikki.xcdatamodeld）、ここで読むのは今の版。
+    /// 前の版で保存したストアは、開くときに Core Data が自動で今の版に移し替える（自動で移し替える設定は既定で有効で、変えていない）
     private static let managedObjectModel: NSManagedObjectModel? = {
         guard let url = Bundle(for: CoreDataManager.self).url(forResource: modelName, withExtension: "momd") else {
             return nil
@@ -57,21 +66,56 @@ class CoreDataManager {
             // 保存先を /dev/null にすると、SQLite ストアがメモリ上に作られる
             description?.url = URL(fileURLWithPath: "/dev/null")
         } else {
+            if let storeURL = self.storeURL {
+                description?.url = storeURL
+            }
             // 端末ロック中のデータアクセスを防止
             description?.setOption(
                 FileProtectionType.complete as NSObject,
                 forKey: NSPersistentStoreFileProtectionKey
             )
         }
+        loadStores(of: container)
+        return container
+    }()
+
+    /// ストアを開く。開けたら `isStoreLoaded` を true にする。
+    /// 開けなかったときは、値を変えない。開けているときにもう一度開いて失敗しても（二重に開くエラー）、開けていない状態にしないため
+    private func loadStores(of container: NSPersistentContainer) {
         container.loadPersistentStores { [weak self] _, error in
             if let error = error as NSError? {
-                logger.error("Persistent store load error: \(error.localizedDescription, privacy: .public)")
+                // 原因を調べられるように、エラーの種類と番号も残す。ファイルの場所は、端末の中のアプリのフォルダの ID が入るので残さない
+                // NSSQLiteErrorDomain は、Apple の資料ではエラーの domain の名前。userInfo にこの名前で番号が入ることは、端末のログで確かめた
+                let sqliteErrorCode = error.userInfo[NSSQLiteErrorDomain].map { "\($0)" } ?? "none"
+                logger.error("Persistent store load error: \(error.domain, privacy: .public) \(error.code, privacy: .public), SQLite: \(sqliteErrorCode, privacy: .public), \(error.localizedDescription, privacy: .public)")
             } else {
                 self?.isStoreLoaded = true
             }
         }
-        return container
-    }()
+    }
+
+    /// 保存したデータ（ストア）を開けたかどうか。まだ開いていなければ、ここで開く。
+    /// 開けなかったときは、記録の読み書きをしない（`viewContext` が nil を返す）
+    var isStoreAvailable: Bool {
+        dispatchPrecondition(condition: .onQueue(.main))
+        // persistentContainer へのアクセスで lazy 初期化 → loadPersistentStores → isStoreLoaded が決まる。
+        // SQLite のストアは既定で同期で開く（shouldAddStoreAsynchronously が false）ので、ここで値が決まっている。
+        // 非同期で開くように変えると、開けるストアでも false を返すので、変えるときはこの処理も見直す
+        _ = persistentContainer
+        return isStoreLoaded
+    }
+
+    /// 開けていなければ、もう一度開く。開けたかどうかを返す。
+    /// 端末のロック中などに、データの保護でファイルを読めずに開けなかったとき、保護が解けてから開き直すために使う。
+    /// 開けているときは何もしない（もう一度開くと、Core Data が同じストアを二重に開こうとして、エラーになる）
+    func reopenStoreIfNeeded() -> Bool {
+        dispatchPrecondition(condition: .onQueue(.main))
+        // 一度も開いていなければ、isStoreAvailable がここで開く（開けなければ、続けてもう一度開こうとする）
+        if isStoreAvailable { return true }
+        // isStoreAvailable と同じく、同期で開くので、ここで値が決まっている
+        loadStores(of: persistentContainer)
+        return isStoreLoaded
+    }
 
     /// View Context（メインスレッド用）。ストア未読み込み時は nil を返す。
     var viewContext: NSManagedObjectContext? {
@@ -102,6 +146,8 @@ class CoreDataManager {
     ///   - comment: コメント（オプション）
     ///   - photo: 写真データ（オプション）
     ///   - isFavorite: お気に入りフラグ（デフォルト: false）
+    ///   - visitedShop: 行きたいお店から記録するときの、そのお店。記録と同じ保存で、行きたいお店から消す
+    ///     （記録だけが保存されて、お店が残ることがないように、1 回の保存で行う）
     /// - Returns: 作成されたRecord、エラー時はnil
     @discardableResult
     func createRecord(
@@ -113,10 +159,14 @@ class CoreDataManager {
         comment: String? = nil,
         photo: Data? = nil,
         isFavorite: Bool = false,
-        prefecture: Prefecture? = nil
+        prefecture: Prefecture? = nil,
+        visitedShop: ShopToVisit? = nil
     ) -> Record? {
         guard let context = viewContext else { return nil }
 
+        if let visitedShop {
+            context.delete(visitedShop)
+        }
         let record = Record(context: context)
         record.id = UUID()
         record.storeName = storeName
@@ -300,6 +350,46 @@ class CoreDataManager {
             logger.error("Error fetching registered ramen types: \(error.localizedDescription, privacy: .public)")
             return []
         }
+    }
+
+    // MARK: - 行きたいお店
+
+    /// 行きたいお店を作る
+    /// - Parameter storeName: 店名。前後の空白の除去と長さの確認は、呼ぶ側（ShopToVisitListViewModel）が行う
+    /// - Returns: 作った行きたいお店。ストアを開けていないときや、保存できなかったときは nil
+    @discardableResult
+    func createShopToVisit(storeName: String) -> ShopToVisit? {
+        guard let context = viewContext else { return nil }
+
+        let shop = ShopToVisit(context: context)
+        shop.id = UUID()
+        shop.storeName = storeName
+        shop.createdAt = Date()
+
+        do {
+            try context.save()
+            return shop
+        } catch {
+            logger.error("Error creating shop to visit: \(error.localizedDescription, privacy: .public)")
+            return nil
+        }
+    }
+
+    /// 行きたいお店の店名を変える
+    /// - Returns: 保存できたら true
+    @discardableResult
+    func updateShopToVisit(_ shop: ShopToVisit, storeName: String) -> Bool {
+        shop.storeName = storeName
+        return saveContext()
+    }
+
+    /// 行きたいお店を消す
+    /// - Returns: 保存できたら true
+    @discardableResult
+    func deleteShopToVisit(_ shop: ShopToVisit) -> Bool {
+        guard let context = viewContext else { return false }
+        context.delete(shop)
+        return saveContext()
     }
 
     // MARK: - Helper Methods
